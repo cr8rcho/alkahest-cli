@@ -34,5 +34,5 @@ export async function scan(path: string, options: ScanOptions): Promise<void> {
       `transitions=${map.transitions.length}(unresolved ${unresolvedNav}) ` +
       `calls=${map.calls.length}(unresolved ${unresolvedCall})`,
   );
-  console.log(`  view it on the hosted viewer: alkahest publish  (token: alkahest.app → Account)`);
+  console.log(`  view it on the hosted viewer: alkahest publish  (token: alkahest.app → API tokens)`);
 }

@@ -17,7 +17,7 @@ export interface StatusOptions {
   json?: boolean;
 }
 
-const HINT_LOGIN = "Run 'alkahest login --token alk_…' — create one at alkahest.app → Account.";
+const HINT_LOGIN = "Run 'alkahest login --token alk_…' — create one at alkahest.app → API tokens.";
 
 /** The headline + the lines that explain a non-authenticated state. */
 function authLines(auth: AuthStatus): { head: string; notes: string[] } {
