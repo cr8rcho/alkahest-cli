@@ -60,7 +60,7 @@ cd ~/my-next-app
 alkahest scan                 # → .alkahest/map.json
 
 # 3. publish — 지도가 "보이는 것"이 되는 순간
-#    (alkahest.app 가입 → Account → Create token)
+#    (alkahest.app 가입 → API 토큰 → New token)
 alkahest login --token alk_xxxxx
 alkahest publish              # → https://alkahest.app/p/<project>  (뷰어에서 공유하기 전까지는 비공개)
 
@@ -96,7 +96,7 @@ alkahest scan          # 분석 → .alkahest/map.json (기본: 증분)
 alkahest scan --full   # 기준선 무시하고 전체 재스캔
 alkahest hook install  # 커밋·머지 시 scan 자동 실행 (diff 자동 갱신)
 alkahest mcp           # MCP 서버 실행 (에이전트가 제품 지도를 질의, 키 불필요)
-alkahest login         # publish 토큰 저장 (alkahest.app → Account → Create token); 인자 없이 실행하면 현재 상태 표시
+alkahest login         # publish 토큰 저장 (alkahest.app → API 토큰 → New token); 인자 없이 실행하면 현재 상태 표시
 alkahest status        # 로그인 상태 + 이 체크아웃이 어느 프로젝트/맵으로 publish 되는지
 alkahest setup [proj]  # 이 폴더를 에이전트용으로 준비: 로그인 확인 → 프로젝트 연결 → MCP 서버 1회 등록 (멱등; --yes, --no-mcp)
 alkahest link [proj]   # publish 없이 이 폴더를 프로젝트에 연결 (.alkahest/project.json) — slug 또는 이름, 인자 없으면 선택

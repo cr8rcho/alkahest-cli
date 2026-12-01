@@ -33,7 +33,7 @@ export async function logout(_options: LogoutOptions = {}): Promise<void> {
 
   const notes: string[] = [];
   if (hadToken) {
-    notes.push("The token still works on the server — revoke it at alkahest.app → Account to cut it off for good.");
+    notes.push("The token still works on the server — revoke it at alkahest.app → API tokens to cut it off for good.");
   }
   // A live ALKAHEST_TOKEN would silently re-authenticate the very next command, which looks like
   // the logout failed. Name it instead of leaving the user to discover it.

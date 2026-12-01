@@ -237,7 +237,7 @@ export function buildServer(remote?: RemoteOptions): McpServer {
           no_token: "Not signed in — run `alkahest login --token alk_…` in a shell (token from alkahest.app → API tokens); every agent on this machine picks it up.",
           no_api: "Set ALKAHEST_API_URL in this MCP server's config.",
           plan_limit: "Free plan project limit reached — upgrade to Pro for more.",
-          invalid_token: "The API token is invalid or revoked — create a new one at alkahest.app → Account.",
+          invalid_token: "The API token is invalid or revoked — create a new one at alkahest.app → API tokens.",
           client_too_old: "This alkahest is too old to publish — run 'alkahest update'.",
           no_workspace: "This account has no workspace yet, and a first publish needs one to hold the new project. Ask the user to create one at alkahest.app/home, then call publish again — there is nothing to retry until they do.",
           ambiguous_map: "List the project's code maps with the maps tool, then call publish again with `map` set to one of them (or a new slug to create one).",
@@ -341,7 +341,7 @@ export function buildServer(remote?: RemoteOptions): McpServer {
           no_token: "Not signed in — run `alkahest login --token alk_…` in a shell (token from alkahest.app → API tokens); every agent on this machine picks it up.",
           no_api: "Set ALKAHEST_API_URL in this MCP server's config.",
           no_slug: "Pass `project` — a slug from list_projects. To bind this folder for good, run `alkahest setup <slug>` in it (shell).",
-          invalid_token: "The API token is invalid or revoked — create a new one at alkahest.app → Account.",
+          invalid_token: "The API token is invalid or revoked — create a new one at alkahest.app → API tokens.",
           not_found: "No accessible project for this slug.",
         });
         const hint = hints[res.code ?? ""] ? ` ${hints[res.code ?? ""]}` : "";
@@ -494,7 +494,7 @@ export function buildServer(remote?: RemoteOptions): McpServer {
     no_token: "Not signed in — run `alkahest login --token alk_…` in a shell (token from alkahest.app → API tokens); every agent on this machine picks it up.",
     no_api: "Set ALKAHEST_API_URL in this MCP server's config.",
     no_slug: "Pass `project` — a slug from list_projects. To bind this folder for good, run `alkahest setup <slug>` in it (shell).",
-    invalid_token: "The API token is invalid or revoked — create a new one at alkahest.app → Account.",
+    invalid_token: "The API token is invalid or revoked — create a new one at alkahest.app → API tokens.",
     forbidden: "Only the project owner or a collaborator can write issues.",
     not_found: "Not found — list ids with the issues tool, or the project's issue maps with the maps tool.",
     ambiguous_map: "List the project's issue maps with the maps tool, then retry with `map` set to one (or create one with create_map).",
