@@ -29,6 +29,8 @@ export interface Task {
   /** Open questions on the thread awaiting an answer (ADR-062). */
   open_questions: number;
   project: { slug: string; name: string | null } | null;
+  /** The task's page on the web (/home/tasks/:id, cloud ADR-120) — absent from servers older than 2026-12. */
+  url?: string;
 }
 
 export interface TasksResult {

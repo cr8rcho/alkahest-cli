@@ -35,5 +35,6 @@ export async function tasksList(options: TasksListOptions): Promise<void> {
       t.note_mode ? `note:${t.note_mode}` : "",
     ].filter(Boolean).join(", ");
     console.log(`  ${t.done ? "✓" : "·"} ${t.id}  ${t.title}${t.due_on ? `  (due ${t.due_on})` : ""}${t.project ? `  [${t.project.slug}]` : ""}${flags ? `  — ${flags}` : ""}`);
+    if (t.url) console.log(`      ${t.url}`);
   }
 }

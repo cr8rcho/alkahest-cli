@@ -614,7 +614,8 @@ export function buildServer(remote?: RemoteOptions): McpServer {
         "(slug) to see only tasks tagged to it. **Read this before add_task when you are generating several tasks** — " +
         "update or skip what is already on the list instead of adding a near-duplicate. Each task carries " +
         "`pending_notes` / `open_questions` (ADR-062): unresolved thread input waiting on you — when either is > 0, " +
-        "read it with task_comments, fold it into the body (update_task), then resolve_task_comment.\n\n" +
+        "read it with task_comments, fold it into the body (update_task), then resolve_task_comment. Each task also " +
+        "carries `url`, its page on the web — link it when you tell the user about a task.\n\n" +
         "A task may carry `note_mode` ('keep'|'enrich', ADR-067): the user wants its CONTENT merged into a project " +
         "note. When asked to process these (\"인박스 처리\", \"merge my notes\", or the task itself is your assignment):\n" +
         "1. Collect the queue: every OPEN task with a note_mode, PLUS — a manual done is \"the work is finished\", " +
@@ -711,7 +712,8 @@ export function buildServer(remote?: RemoteOptions): McpServer {
         "Mark one of your PERSONAL tasks done — the close half of the add_task loop. Call it the moment the work a " +
         "task describes is actually finished (or the user says it is), so their list reflects reality: the task moves " +
         "into Done on their Tasks page, and project-tagged tasks log a Completed row in the activity feed. Get the id " +
-        "from list_tasks (or the add_task response). reopen:true puts a done task back on the open list instead. A " +
+        "from list_tasks (or the add_task response). The result's task carries `url` (its page) — give the user that link " +
+        "when you report it done. reopen:true puts a done task back on the open list instead. A " +
         "task that was promoted to an issue is refused — complete the issue itself (complete_issue). NEVER use this to " +
         "\"close a task because it became an issue\" — that is promote_task, which keeps the lineage and moves the thread. Needs a publish " +
         "token — no project or publish required.",
@@ -943,7 +945,8 @@ export function buildServer(remote?: RemoteOptions): McpServer {
         "integrating task input hits a fork the user should decide (A vs B, ambiguous instruction). It posts a " +
         "kind='question' comment; the task shows an open-question badge (and a project-tagged task pings the needs " +
         "webhook) until the user answers and you resolve_task_comment. State the options clearly in `body`. Re-read " +
-        "with task_comments to pick up the answer. Needs an API token.",
+        "with task_comments to pick up the answer. The result carries `url`, the task's page — share it so they can " +
+        "answer there. Needs an API token.",
       inputSchema: {
         task: z.string().describe("Task id to ask about (from list_tasks)"),
         body: z.string().describe("The question / decision needed — lay out the options so the user can just pick one"),
