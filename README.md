@@ -60,8 +60,9 @@ cd ~/my-next-app
 alkahest scan                 # → .alkahest/map.json
 
 # 3. Publish it — this is where the map becomes viewable
-#    (sign up at alkahest.app, then create one at alkahest.app/home/tokens)
-alkahest login --token alk_xxxxx
+#    (sign up at alkahest.app first; login opens your browser — approve the code it shows.
+#     No browser, e.g. CI? create a token at alkahest.app/home/tokens and use --token alk_…)
+alkahest login
 alkahest publish              # → https://alkahest.app/p/<project>  (private until you share it from the viewer)
 
 # 4. Connect your agent — registers the MCP server at Claude Code's user scope (once per machine;
@@ -96,11 +97,11 @@ alkahest scan          # analyze → .alkahest/map.json (incremental by default)
 alkahest scan --full   # ignore the baseline and rescan everything
 alkahest hook install  # run scan automatically on commit/merge (diff-driven refresh)
 alkahest mcp           # run the MCP server (agents query the product map; no key)
-alkahest login         # save your API token (API tokens on alkahest.app); bare = show current state
+alkahest login         # sign in through your browser (approve on alkahest.app); signed in = show state. --force, --no-browser, --token alk_… (CI)
 alkahest status        # are you signed in, and where does this checkout publish?
-alkahest setup [proj]  # make this folder agent-ready: check sign-in, link it to a project, register the MCP server once (idempotent; --yes, --no-mcp)
+alkahest setup [proj]  # make this folder agent-ready: check sign-in (browser sign-in if needed), link it to a project, register the MCP server once (idempotent; --yes, --no-mcp)
 alkahest link [proj]   # link this folder to a project (.alkahest/project.json) without publishing — slug or name; no arg = picker
-alkahest logout        # forget the saved token (local only — revoke it on the web to cut it off)
+alkahest logout        # forget the saved token (a browser sign-in token is revoked on the server; a pasted one stays live — revoke it on the web)
 alkahest publish       # upload the map to the hosted viewer → shareable link
 alkahest projects      # list your account's workspaces & projects (recover a slug after a move, etc.)
 alkahest history       # a code map's publish timeline — when each publish happened & what changed
@@ -218,7 +219,7 @@ Or add it to any MCP-capable agent's config directly:
 
 The agent reads with `get_screen` / `who_calls` and writes back with `set_summary` / `set_prd`; both write into `map.json` — publish and the hosted map reflects the latest.
 
-**Publishing from the agent (optional).** `scan` / read / write-back need no key. `publish` does — it uploads the map to your account on the hosted viewer. Get a token at **[alkahest.app/home/tokens](https://www.alkahest.app/home/tokens)** and run `alkahest login --token alk_…` once — every agent on the machine uses it. Where a saved login isn't an option (CI, a shared machine), put the token in the MCP config instead:
+**Publishing from the agent (optional).** `scan` / read / write-back need no key. `publish` does — it uploads the map to your account on the hosted viewer. Run `alkahest login` once — it opens your browser, you approve, and every agent on the machine uses the saved login (no browser on that machine? get a token at **[alkahest.app/home/tokens](https://www.alkahest.app/home/tokens)** and run `alkahest login --token alk_…`). Where a saved login isn't an option (CI, a shared machine), put the token in the MCP config instead:
 
 ```bash
 claude mcp add alkahest -s project \

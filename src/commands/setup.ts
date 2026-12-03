@@ -9,10 +9,11 @@ import {
 } from "../core/link.js";
 import { localSlug } from "../core/project.js";
 import { authStatus } from "../core/status.js";
+import { signInWithBrowser } from "./login.js";
 
 /**
  * `alkahest setup [project]` — make this folder ready for an agent, in one idempotent run:
- *   1. signed in?           (stops here if not — the user runs `alkahest login` themselves)
+ *   1. signed in?           (if not, the browser sign-in runs right here — same as `alkahest login`)
  *   2. bind the folder       (.alkahest/project.json — same file publish writes)
  *   3. register the MCP server at Claude Code's USER scope, once per machine
  *   4. drop .mcp.json env lines the first two made dead (ALKAHEST_TOKEN / ALKAHEST_PROJECT)
@@ -75,11 +76,6 @@ async function pick(projects: ProjectInfo[]): Promise<ProjectInfo | null> {
   return matchProject(a, projects).project ?? null;
 }
 
-const LOGIN_HELP = [
-  "  Create a token: https://www.alkahest.app/home/tokens",
-  "  Then run:       alkahest login --token alk_…",
-  "  and run this command again.",
-];
 
 export async function setup(input: string | undefined, options: SetupOptions = {}, mode: "setup" | "link" = "setup"): Promise<void> {
   const root = linkRoot(options.path ?? ".");
@@ -88,14 +84,26 @@ export async function setup(input: string | undefined, options: SetupOptions = {
     process.exitCode = 1;
   };
 
-  // 1. Signed in? The project list is also what we verify the slug against.
-  const auth = await authStatus({ api: options.api });
+  // 1. Signed in? If not, sign in through the browser right here (it only waits — nothing to answer,
+  //    so an agent running this just relays the link). The project list is also what we verify the
+  //    slug against.
+  let auth = await authStatus({ api: options.api });
   if (auth.state === "anonymous" || auth.state === "invalid" || auth.state === "expired") {
     const head = auth.state === "anonymous" ? "not signed in" : auth.state === "expired" ? "token expired" : "token invalid or revoked";
-    return fail([`✗ ${head}`, ...LOGIN_HELP]);
+    console.log(`· ${head} — signing in with your browser first`);
+    if (!(await signInWithBrowser({ api: options.api, verifyAfter: false }))) {
+      return fail(["  Then run this command again."]);
+    }
+    auth = await authStatus({ api: options.api });
+    if (!auth.ok && auth.state !== "unreachable") {
+      return fail([`✗ the new sign-in didn't verify (${auth.message ?? auth.state})`, "  Run 'alkahest status' to see why."]);
+    }
   }
   if (auth.state === "scoped") {
-    return fail(["✗ this token is scoped (widget/capture) — setup needs a full-access token", ...LOGIN_HELP]);
+    return fail([
+      "✗ this token is scoped (widget/capture) — setup needs a full-access token",
+      "  Run 'alkahest login --force' to sign in with your account, then run this command again.",
+    ]);
   }
   if (auth.state === "unreachable") {
     return fail([`✗ could not reach the API (${auth.message ?? "network error"})`, "  Check your connection and run this command again."]);

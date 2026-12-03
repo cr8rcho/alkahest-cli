@@ -15,7 +15,7 @@ const die = (msg: string): void => {
 const failMessage = (code: string | undefined, message: string | undefined): string => {
   const known: Record<string, string> = {
     no_api: message ?? "Missing API URL. Set ALKAHEST_API_URL (or run 'alkahest login --api <url>').",
-    no_token: "✗ Not authenticated. Run 'alkahest login --token alk_…' (get a token at alkahest.app → API tokens).",
+    no_token: "✗ Not authenticated. Run 'alkahest login' (it opens your browser to approve).",
     invalid_token: "✗ Token invalid or revoked. Run 'alkahest login' again.",
   };
   return known[code ?? ""] ?? `projects failed: ${message}`;

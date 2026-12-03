@@ -126,7 +126,7 @@ export async function publishMap(path: string, params: PublishParams = {}): Prom
     return {
       ok: false,
       code: "no_token",
-      message: "Not authenticated. Set ALKAHEST_TOKEN (or run 'alkahest login --token alk_…').",
+      message: "Not authenticated. Set ALKAHEST_TOKEN (or run 'alkahest login').",
     };
   }
 

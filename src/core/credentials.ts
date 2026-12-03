@@ -11,6 +11,10 @@ export interface Credentials {
   apiUrl?: string;
   /** Personal API token (alk_...) from `alkahest login`. */
   token?: string;
+  /** "browser" when `token` came from the browser sign-in (hosted ADR-134): this CLI minted it, so
+   *  replacing it or logging out revokes it on the server too. Absent for a pasted --token, which
+   *  may also live elsewhere (an MCP config, a connector URL) and is never revoked from here. */
+  tokenOrigin?: "browser";
   /** Per-project state, keyed by absolute project path. `mapSlug` = the code map this checkout
    *  publishes to (maps are equal in the cloud; a project can hold several code maps). */
   projects?: Record<string, { slug: string; mapSlug?: string }>;
