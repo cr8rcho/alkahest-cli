@@ -55,10 +55,12 @@ program
 
 program
   .command("login")
-  .description("save your personal API token (from the web app); run bare to see the current state")
-  .option("--token <token>", "alk_… token from https://www.alkahest.app/home/tokens")
+  .description("sign in through your browser (approve on alkahest.app); shows the current state when already signed in")
+  .option("--force", "sign in again even when already signed in", false)
+  .option("--no-browser", "print the sign-in link instead of opening a browser")
+  .option("--token <token>", "save an alk_… token instead (from https://www.alkahest.app/home/tokens — CI, no browser)")
   .option("--api <url>", "API base URL (or env ALKAHEST_API_URL)")
-  .action(async (opts: { token?: string; api?: string }) => { await login(opts); });
+  .action(async (opts: { token?: string; force?: boolean; browser?: boolean; api?: string }) => { await login(opts); });
 
 program
   .command("setup")
@@ -85,8 +87,9 @@ program
 
 program
   .command("logout")
-  .description("forget the saved API token (local only — revoke it on the web to cut it off)")
-  .action(async () => { await logout(); });
+  .description("forget the saved API token (a browser sign-in token is revoked on the server too)")
+  .option("--api <url>", "API base URL (or env ALKAHEST_API_URL)")
+  .action(async (opts: { api?: string }) => { await logout(opts); });
 
 program
   .command("publish")

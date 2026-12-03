@@ -65,7 +65,7 @@ export async function listProjects(params: ListProjectsParams = {}): Promise<Lis
   }
   const token = resolveToken(params.token, creds);
   if (!token) {
-    return { ok: false, code: "no_token", message: "Not authenticated. Set ALKAHEST_TOKEN (or run 'alkahest login --token alk_…')." };
+    return { ok: false, code: "no_token", message: "Not authenticated. Set ALKAHEST_TOKEN (or run 'alkahest login')." };
   }
 
   let res: Response;

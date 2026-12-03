@@ -122,7 +122,7 @@ export async function pullComments(path: string, params: PullParams = {}): Promi
       ok: false,
       root,
       code: "no_token",
-      message: "Not authenticated. Set ALKAHEST_TOKEN (or run 'alkahest login --token alk_…').",
+      message: "Not authenticated. Set ALKAHEST_TOKEN (or run 'alkahest login').",
     };
   }
   if (!slug) {
@@ -242,7 +242,7 @@ export async function resolveComment(
   const apiUrl = resolveApiUrl(params.api, creds);
   if (!apiUrl) return { ok: false, code: "no_api", message: "Missing API URL. Set ALKAHEST_API_URL (or run 'alkahest login --api <url>')." };
   const token = resolveToken(params.token, creds);
-  if (!token) return { ok: false, code: "no_token", message: "Not authenticated. Set ALKAHEST_TOKEN (or run 'alkahest login --token alk_…')." };
+  if (!token) return { ok: false, code: "no_token", message: "Not authenticated. Set ALKAHEST_TOKEN (or run 'alkahest login')." };
 
   const res = await postJson(`${apiUrl}/comments-resolve`, { id, resolved }, token);
   if (!res.ok) {
@@ -305,7 +305,7 @@ export async function postComment(path: string, params: PostParams): Promise<Pos
   const apiUrl = resolveApiUrl(params.api, creds);
   if (!apiUrl) return { ok: false, code: "no_api", message: "Missing API URL. Set ALKAHEST_API_URL (or run 'alkahest login --api <url>')." };
   const token = resolveToken(params.token, creds);
-  if (!token) return { ok: false, code: "no_token", message: "Not authenticated. Set ALKAHEST_TOKEN (or run 'alkahest login --token alk_…')." };
+  if (!token) return { ok: false, code: "no_token", message: "Not authenticated. Set ALKAHEST_TOKEN (or run 'alkahest login')." };
   if (!params.body || !params.body.trim()) return { ok: false, code: "no_body", message: "Comment body is required." };
 
   let reqBody: Record<string, unknown>;

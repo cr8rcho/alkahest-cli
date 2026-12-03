@@ -62,6 +62,18 @@ GitHub login (web `/account`) issues per-user `alk_` tokens (sha256-hashed in
 user and auto-creates the project under their account. Plan limits are enforced
 server-side in the `publish` edge function.
 
+**How the CLI gets its token — browser sign-in (hosted ADR-134).** Bare `alkahest login` runs the
+device-code flow in `core/browserLogin.ts`: `POST {api}/cli-auth {action:"start"}` → open
+`{site}/cli-auth?code=XXXX-XXXX` (skipped over SSH, on Linux without a display, or with
+`--no-browser`: the link is printed) → poll until the person approves on the web → a full-access
+token named `CLI · {hostname}`. It never reads stdin, so an agent's shell tool can run it (and
+`setup`, which calls the same `signInWithBrowser` when not signed in); the pending request lives in
+`~/.alkahest/login-pending.json` (0600) so a killed command resumes the same code. Such a token is
+saved with `tokenOrigin: "browser"`, and only that kind is revoked on the server (`cli-auth`
+`revoke`) when `login --force`/`--token` replaces it or on `logout` — a pasted `--token` may also
+live in an MCP config or a connector URL, so the CLI never revokes it. `--token alk_…` stays the
+no-browser/CI path. Hints point at bare `alkahest login`, not `login --token alk_…`.
+
 **Which project — addressing vs. binding.** A project is addressed by its **slug**, not by
 the folder you happen to be in. `resolveProject` (`core/project.ts`) takes the first of:
 explicit slug → `.alkahest/project.json` → creds (path-keyed) → `ALKAHEST_PROJECT`. The middle

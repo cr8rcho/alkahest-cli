@@ -60,8 +60,9 @@ cd ~/my-next-app
 alkahest scan                 # → .alkahest/map.json
 
 # 3. publish — 지도가 "보이는 것"이 되는 순간
-#    (alkahest.app 가입 → API 토큰 → New token)
-alkahest login --token alk_xxxxx
+#    (먼저 alkahest.app 가입. login이 브라우저를 열면 표시된 코드를 승인.
+#     CI처럼 브라우저가 없으면 alkahest.app/home/tokens에서 토큰을 만들어 --token alk_…)
+alkahest login
 alkahest publish              # → https://alkahest.app/p/<project>  (뷰어에서 공유하기 전까지는 비공개)
 
 # 4. 에이전트 연결 — Claude Code 사용자 스코프에 MCP 서버 등록 (기계당 한 번.
@@ -96,11 +97,11 @@ alkahest scan          # 분석 → .alkahest/map.json (기본: 증분)
 alkahest scan --full   # 기준선 무시하고 전체 재스캔
 alkahest hook install  # 커밋·머지 시 scan 자동 실행 (diff 자동 갱신)
 alkahest mcp           # MCP 서버 실행 (에이전트가 제품 지도를 질의, 키 불필요)
-alkahest login         # publish 토큰 저장 (alkahest.app → API 토큰 → New token); 인자 없이 실행하면 현재 상태 표시
+alkahest login         # 브라우저로 로그인 (alkahest.app에서 승인); 이미 로그인돼 있으면 상태 표시. --force, --no-browser, --token alk_… (CI)
 alkahest status        # 로그인 상태 + 이 체크아웃이 어느 프로젝트/맵으로 publish 되는지
-alkahest setup [proj]  # 이 폴더를 에이전트용으로 준비: 로그인 확인 → 프로젝트 연결 → MCP 서버 1회 등록 (멱등; --yes, --no-mcp)
+alkahest setup [proj]  # 이 폴더를 에이전트용으로 준비: 로그인 확인(필요하면 브라우저 로그인) → 프로젝트 연결 → MCP 서버 1회 등록 (멱등; --yes, --no-mcp)
 alkahest link [proj]   # publish 없이 이 폴더를 프로젝트에 연결 (.alkahest/project.json) — slug 또는 이름, 인자 없으면 선택
-alkahest logout        # 저장된 토큰 삭제 (로컬 한정 — 서버에서 끊으려면 웹에서 revoke)
+alkahest logout        # 저장된 토큰 삭제 (브라우저 로그인 토큰은 서버에서도 revoke; 붙여넣은 토큰은 살아 있음 — 웹에서 revoke)
 alkahest publish       # 지도를 hosted 뷰어에 업로드 → 공유 링크
 alkahest projects      # 계정의 워크스페이스·프로젝트 목록 (이동 후 slug 복구 등)
 alkahest history       # 코드맵 발행 타임라인 — 언제 발행됐고 뭐가 바뀌었나
@@ -192,7 +193,7 @@ alkahest setup my-project-a1b2c3
 
 에이전트는 `get_screen` / `who_calls` 로 읽고 `set_summary` / `set_prd` 로 써넣습니다. 둘 다 `map.json`에 기록되며, publish 하면 호스팅 지도가 최신을 반영합니다.
 
-**에이전트에서 publish (선택).** `scan`·읽기·쓰기는 키가 필요 없지만, `publish`는 지도를 계정에 업로드하므로 토큰이 필요합니다. **[alkahest.app/home/tokens](https://www.alkahest.app/home/tokens)** 에서 토큰을 받아 `alkahest login --token alk_…` 을 한 번 실행하면 이 기계의 모든 에이전트가 씁니다. 저장된 로그인을 쓸 수 없는 곳(CI, 공용 기계)에서는 MCP 설정에 넣으세요:
+**에이전트에서 publish (선택).** `scan`·읽기·쓰기는 키가 필요 없지만, `publish`는 지도를 계정에 업로드하므로 토큰이 필요합니다. `alkahest login` 을 한 번 실행하면 브라우저가 열리고, 승인하면 이 기계의 모든 에이전트가 저장된 로그인을 씁니다(브라우저가 없는 기계라면 **[alkahest.app/home/tokens](https://www.alkahest.app/home/tokens)** 에서 토큰을 받아 `alkahest login --token alk_…`). 저장된 로그인을 쓸 수 없는 곳(CI, 공용 기계)에서는 MCP 설정에 넣으세요:
 
 ```bash
 claude mcp add alkahest -s project \

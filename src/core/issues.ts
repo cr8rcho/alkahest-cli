@@ -151,7 +151,7 @@ export function authContext(
   }
   const token = resolveToken(params.token, creds);
   if (!token) {
-    return { root, code: "no_token", message: "Not authenticated. Set ALKAHEST_TOKEN (or run 'alkahest login --token alk_…')." };
+    return { root, code: "no_token", message: "Not authenticated. Set ALKAHEST_TOKEN (or run 'alkahest login')." };
   }
   if (needSlug && !slug) {
     return { root, code: "no_slug", message: "Which project? Name it explicitly, or bind this folder by publishing" };
