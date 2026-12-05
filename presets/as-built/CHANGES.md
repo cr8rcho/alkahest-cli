@@ -4,6 +4,17 @@ Why each shipped file changed, newest first. `alkahest preset update` prints the
 than the version an installed copy came from, so whoever merges knows what the change is for.
 One `## <version>` per release that touched the preset; each bullet names its file.
 
+## 0.1.116
+- `sync-docs-maps.mjs`: signs in by itself. Before importing it asks `alkahest status --json`;
+  when the machine is not signed in or the token is expired or revoked, it runs `alkahest login`
+  (the browser opens, the person approves, the sync goes on). When that sign-in does not finish,
+  or a token dies mid-import, it stops with exit 2 and a line telling the agent to run
+  `alkahest login` itself, instead of the three-attempt retry meant for transient failures. In CI
+  it never waits on a browser. Signed-in runs are unchanged.
+- `CLAUDE-snippet.md`: new rule 4: signing in is the agent's to run. Check `alkahest status` at
+  the start of docs work, run `alkahest login` itself, and ask the person only to approve the
+  browser request.
+
 ## 0.1.94
 - `sync-docs-maps.mjs`: becomes the preset's ENGINE — `alkahest preset update` now replaces it
   wholesale instead of merging, so every repo runs the same sync rules. Repo-specific settings

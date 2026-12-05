@@ -44,6 +44,10 @@
       {
         "sha": "c8301f8ce329dd96",
         "since": "0.1.94"
+      },
+      {
+        "sha": "b220d967ee1b3246",
+        "since": "0.1.116"
       }
     ],
     "CLAUDE-snippet.md": [
@@ -62,6 +66,10 @@
       {
         "sha": "fa58e822a0e3f4f4",
         "since": "0.1.94"
+      },
+      {
+        "sha": "d41285ac7df8cd5d",
+        "since": "0.1.116"
       }
     ]
   }
