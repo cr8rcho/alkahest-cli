@@ -1,5 +1,6 @@
 import { authStatus, checkoutStatus, type AuthStatus, type CheckoutStatus } from "../core/status.js";
 import { relTime } from "../core/time.js";
+import { presetNudge, presetsBehind } from "./presetNudge.js";
 
 /**
  * `alkahest status` — sign-in state + what this checkout is bound to.
@@ -131,6 +132,7 @@ export async function status(options: StatusOptions = {}): Promise<void> {
         unreachable: checkout.unreachable,
         slugSource: checkout.slugSource ?? null,
         deadMcpEnv: checkout.deadMcpEnv,
+        presetsBehind: await presetsBehind(options.path ?? "."),
       },
     }, null, 2));
     if (!auth.ok) process.exitCode = 1;
@@ -138,4 +140,5 @@ export async function status(options: StatusOptions = {}): Promise<void> {
   }
 
   if (!printStatus(auth, checkout)) process.exitCode = 1;
+  await presetNudge(options.path ?? ".", { log: (l) => console.log(`\n${l}`) });
 }
