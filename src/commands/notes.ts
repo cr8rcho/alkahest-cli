@@ -1,5 +1,6 @@
 import { createNote, editPropDefs, getNote, linkNotes, mapNote, postNoteComment, pullNoteComments, pullNotes, resolveNoteComment, updateNote, type PropDefInput } from "../core/notes.js";
 import { importNotes } from "../core/notesImport.js";
+import { presetNudge } from "./presetNudge.js";
 
 /**
  * CLI surface of the hosted Note Map (cloud ADR-017 canvas + ADR-027 documents). `notes add`
@@ -211,6 +212,8 @@ export async function notesImport(dir: string, options: NotesImportOptions): Pro
   }
   for (const f of res.failures ?? []) console.error(`[alkahest] ✗ ${f.file}: ${f.message}`);
   if (res.failures?.length) process.exitCode = 1;
+  // A repo's docs sync runs this with --path <repo>: the moment to say its preset files are old.
+  await presetNudge(options.path || ".", { throttle: true });
 }
 
 const PROP_TYPES = new Set(["text", "select", "multi", "date", "number", "checkbox"]);
