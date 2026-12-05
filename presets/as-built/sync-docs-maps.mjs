@@ -19,9 +19,16 @@
 //     a retitle (the importer matches source_path before title and renames the note in place).
 //
 // Re-running is safe: import is idempotent by source_path, then title.
+//
+// Not signed in (a fresh machine, an expired or revoked token)? The sync signs in itself:
+// `alkahest login` opens the browser and waits, and the import goes on once the person approves.
+// When the sign-in does not finish (denied, expired, no browser, or CI), it exits 2 with a line
+// that tells the agent what to do — never the three-attempt retry meant for transient failures.
+//
 // Usage: node scripts/sync-docs-maps.mjs [--stage-only | --dry-run]
 //   --stage-only  write the staged files and stop (the dir is kept and printed)
 //   --dry-run     stage, then ask the importer for its plan without writing anything
+// Exit: 0 synced · 1 import failed after retries · 2 not signed in
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -149,6 +156,43 @@ for (const m of maps) mkdirSync(join(OUT, m), { recursive: true });
 console.log(`staged ${maps.map((m) => `${docs.filter((d) => d.map === m).length} ${m}`).join(" + ")} docs → ${OUT}`);
 if (STAGE_ONLY) process.exit(0);
 
+// ---- sign-in -------------------------------------------------------------------------
+// States in which only a new sign-in helps. `unreachable` is not one (the network, not the
+// token); `scoped` is left to the importer's own message. An older CLI without `status --json`
+// yields null and the sync goes on as before.
+const SIGN_IN_STATES = new Set(["anonymous", "invalid", "expired"]);
+function authState() {
+  const run = spawnSync("alkahest", ["status", "--json"], { encoding: "utf8" });
+  try {
+    return JSON.parse(run.stdout)?.auth?.state ?? null;
+  } catch {
+    return null;
+  }
+}
+function stopForSignIn(why) {
+  rmSync(OUT, { recursive: true, force: true });
+  console.error(`\n[sync] auth: ${why} — the sync stopped.`);
+  if (process.env.CI) {
+    console.error("[sync] CI has no browser to approve in: give the job an ALKAHEST_TOKEN secret.");
+  } else {
+    console.error("[sync] agent: run `alkahest login` yourself (it opens the browser and waits; a rerun resumes the same");
+    console.error("[sync]        request), ask the person only to approve it in the browser, then run this script again.");
+  }
+  process.exit(2);
+}
+
+const state = authState();
+if (SIGN_IN_STATES.has(state)) {
+  const why = state === "anonymous" ? "not signed in" : `the saved token is ${state === "expired" ? "expired" : "invalid or revoked"}`;
+  // CI has no one to approve a browser request: say so instead of waiting out the code.
+  if (process.env.CI) stopForSignIn(why);
+  console.log(`\n[sync] ${why} — opening the browser to approve this machine.`);
+  console.log("[sync] the person only has to press Approve; the sync continues once they do.\n");
+  spawnSync("alkahest", ["login"], { stdio: "inherit" });
+  if (SIGN_IN_STATES.has(authState())) stopForSignIn(`${why}, and the browser sign-in did not finish`);
+  console.log("");
+}
+
 // ---- import ------------------------------------------------------------------------
 const scope = ["--path", ROOT, ...(PROJECT ? ["--slug", PROJECT] : [])];
 if (PROJECT) console.log(`project: ${PROJECT}`);
@@ -179,6 +223,8 @@ for (const m of maps) {
     });
     if (run.error) console.error(`[sync] could not run alkahest: ${run.error.message}`);
     ok = !run.error && run.status === 0;
+    // A token revoked mid-run fails every file the same way; retrying can't fix that.
+    if (!ok && !run.error && SIGN_IN_STATES.has(authState())) stopForSignIn("the token stopped working during the import");
     if (!ok && attempt < ATTEMPTS) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000);
   }
   if (!ok) failed.push(m);

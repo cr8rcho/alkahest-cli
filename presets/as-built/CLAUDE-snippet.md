@@ -23,4 +23,11 @@ alkahest MCP `skills` tool before writing docs.
    place. The script is the preset's engine — don't edit it (`alkahest preset update` replaces
    it). This repo's settings (project, extra files, title rules, which folders go to which map)
    live in `scripts/sync-docs-maps.config.mjs`, which updates never touch.
+4. **Signing in is yours to run, not the user's.** When you start docs work, run
+   `alkahest status`; if it says you are not signed in, run `alkahest login` right then, while
+   the user is still around. The sync also signs in by itself when it needs to (the browser
+   opens and it waits). Either way, don't ask the user to run a command: tell them a browser tab
+   is asking them to approve this machine and to check the code it shows. If the sync exits 2,
+   run `alkahest login` yourself (a rerun resumes the same request), wait for the approval,
+   then rerun the sync.
 <!-- /alkahest as-built preset -->
