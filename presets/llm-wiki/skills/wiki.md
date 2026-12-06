@@ -16,10 +16,10 @@ the graph and the tools below are where they land.
 | Layer | Karpathy | Here |
 |---|---|---|
 | Raw sources | `raw/` — immutable | notes under folder **`raw/…`** (`raw/articles`, `raw/notes`, `raw/transcripts`). You read them; you **never edit or delete them**. |
-| The wiki | `wiki/` — LLM-owned | notes under **`wiki/…`**: `sources` (one page per ingested source), `concepts`, `entities` (people, companies, products, tools), `topics`, `comparisons`, `syntheses`, `overviews`. |
-| The schema | `CLAUDE.md` / `AGENTS.md` | **this skill** plus its siblings `alkahest/wiki-capture` and `alkahest/wiki-lint`. Local preferences (language, extra folders) go in a note `wiki/overviews/Conventions` — read it when it exists. |
+| The wiki | `wiki/` — LLM-owned | notes under **`wiki/…`**: `sources` (one page per ingested source), `concepts`, `entities` (people, companies, products, tools), `topics`, `comparisons`, `syntheses`, `answers` (a question people keep asking, with the reply that was sent), `overviews`. |
+| The schema | `CLAUDE.md` / `AGENTS.md` | **this skill** plus its siblings `alkahest/wiki-capture`, `alkahest/wiki-lint` and `alkahest/wiki-answer`. Local preferences (language, extra folders) go in a note `wiki/overviews/Conventions` — read it when it exists. |
 
-Deliverables (briefs, decks, lint reports) go under **`outputs/…`** (`outputs/briefs`, `outputs/lint`).
+Deliverables (briefs, decks, lint reports, reply drafts) go under **`outputs/…`** (`outputs/briefs`, `outputs/lint`, `outputs/answers`).
 
 Two of Karpathy's files have no counterpart here, on purpose — **do not create them**:
 - `index.md` → the note map, the tree sidebar (folders) and server-side search (`search`, `notes q=`) are the catalog.
@@ -71,7 +71,8 @@ vocabulary small — a tag on 3–12 notes is a useful hub, a tag on 1 is noise.
 
 Periodically health-check the wiki: `alkahest/wiki-lint` has the checks, the self-trigger
 rule and the delete policy. Capturing knowledge that surfaced *during a session* (not from
-a source) is `alkahest/wiki-capture`.
+a source) is `alkahest/wiki-capture`. Drafting replies to questions that arrive in a chat tool
+(Slack and the like) from the wiki's past answers is `alkahest/wiki-answer`.
 
 ## Rules
 

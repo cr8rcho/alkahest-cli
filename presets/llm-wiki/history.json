@@ -4,6 +4,10 @@
       {
         "sha": "59cf7b5051fce7e3",
         "since": "0.1.88"
+      },
+      {
+        "sha": "6f4ca8a4a9c68524",
+        "since": "0.1.118"
       }
     ],
     "skills/wiki-capture.md": [
@@ -16,6 +20,12 @@
       {
         "sha": "b5f313af919c6236",
         "since": "0.1.88"
+      }
+    ],
+    "skills/wiki-answer.md": [
+      {
+        "sha": "7795729827c57a80",
+        "since": "0.1.118"
       }
     ]
   }
