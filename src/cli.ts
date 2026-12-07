@@ -651,6 +651,7 @@ tasks
   .option("--all", "include done tasks", false)
   .option("--project <slug>", "only tasks tagged to this project")
   .option("--q <text>", "title/body substring filter")
+  .option("--standing <s>", "only important | normal | backlog tasks")
   .option("--path <dir>", "project path (only used to find your token/API)", ".")
   .option("--json", "print the raw payload", false)
   .option("--api <url>", "API base URL (or env ALKAHEST_API_URL)")

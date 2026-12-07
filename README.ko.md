@@ -121,7 +121,7 @@ alkahest map overview           # 셸에서 제품 지도 질의 (MCP overview /
 alkahest map screen <screen>    # 화면 하나 전체 (기능, 들어오고 나가는 내비게이션, 리소스 호출, summary/PRD); --slug <project>면 로컬 대신 발행본을 읽음
 alkahest map who-calls <res>    # 리소스를 호출하는 화면들 — 바꿨을 때의 영향 범위
 alkahest search <q>             # 프로젝트의 노트·이슈와 내 태스크를 한 번에 검색 (MCP search 툴의 짝; --json)
-alkahest tasks list             # 열린 태스크 목록, 스레드 대기 노트·미답 질문 표시 (--all, --project, --q; 쓰기는 MCP/웹)
+alkahest tasks list             # 열린 태스크 목록, 스레드 대기 노트·미답 질문 표시, ★ = 중요 (--all, --project, --q, --standing; 쓰기는 MCP/웹)
 alkahest update        # 최신 GitHub 릴리스로 업데이트 (--check: 확인만)
 ```
 
@@ -181,8 +181,8 @@ alkahest setup my-project-a1b2c3
 | `update_issue` | 상태 이동(작업 완료 시 done — 진행 상황이 맵에 칠해짐)·필드 수정·삭제 (토큰 필요) |
 | `link_issues` | 이슈 간 엣지 추가/제거: `blocks`(의존성)·`contains`(에픽→태스크)·`relates` (토큰 필요) |
 | `map_issue` | 이슈를 이슈 맵에 올리거나 `remove` 로 내리기 — 이슈 맵은 프로젝트 이슈 풀을 보는 렌즈라 한 이슈가 여러 맵에 동시에 올라갈 수 있고, 맵에서 내려도 이슈 자체는 삭제되지 않음 (토큰 필요) |
-| `list_tasks` | **내 개인 task** 읽기 — 나만 보는 사적 체크리스트. 기본 `open`, `status: all` 이면 완료 포함, `project` 로 프로젝트 태그 필터 (토큰 필요) |
-| `add_task` | 사용자의 **개인** task 추가 — 사적이고 홈 Tasks 밴드 + 활동 피드에 (에이전트로 표시돼) 뜬다. **프로젝트·publish 불요** — `project` 생략 시 개인 Inbox, `project`(slug) 로 태그, `tags` 로 자유 라벨. 나중에 이슈로 승격 가능; 팀 공유 업무면 `add_issue`. `dedup_key` 로 재스캔 멱등성 (토큰 필요) |
+| `list_tasks` | **내 개인 task** 읽기 — 나만 보는 사적 체크리스트. 기본 `open`, `status: all` 이면 완료 포함, `project` 로 프로젝트 태그 필터, `standing`(important / normal / backlog)으로 사용자가 둔 자리 필터 (토큰 필요) |
+| `add_task` | 사용자의 **개인** task 추가 — 사적이고 홈 Tasks 밴드 + 활동 피드에 (에이전트로 표시돼) 뜬다. **프로젝트·publish 불요** — `project` 생략 시 개인 Inbox, `project`(slug) 로 태그, `tags` 로 자유 라벨; `standing: important` 는 사용자 목록 맨 위, `standing: backlog` 는 홈에서 빠진 백로그(지금 하라고 받지 않은 아이디어). 나중에 이슈로 승격 가능; 팀 공유 업무면 `add_issue`. `dedup_key` 로 재스캔 멱등성 (토큰 필요) |
 | `notes` | 프로젝트의 **Note Map** 읽기 — 마인드맵으로 그려지는 마크다운 노트(프로젝트 단위 slug 주소 + 손으로 그린 엣지). 추가 전에 먼저 확인: 같은 주제 노트가 있으면 새로 만들지 말고 갱신 (토큰 필요) |
 | `get_note` | 노트 하나 전체 보기: 마크다운 본문·연결·백링크, 이슈/코드 링크 포함 (토큰 필요) |
 | `add_note` | 지속 가치가 있는 지식을 마크다운 노트로 기록 — 결정, 컨벤션, 제약; `parent_id` 는 마인드맵 child 엣지 (토큰 필요) |

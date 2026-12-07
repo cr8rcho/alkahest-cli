@@ -615,7 +615,9 @@ export function buildServer(remote?: RemoteOptions): McpServer {
         "update or skip what is already on the list instead of adding a near-duplicate. Each task carries " +
         "`pending_notes` / `open_questions` (ADR-062): unresolved thread input waiting on you — when either is > 0, " +
         "read it with task_comments, fold it into the body (update_task), then resolve_task_comment. Each task also " +
-        "carries `url`, its page on the web — link it when you tell the user about a task.\n\n" +
+        "carries `url`, its page on the web — link it when you tell the user about a task, and `standing` " +
+        "(ADR-135): 'important' (the user starred it — it leads their list), 'normal', or 'backlog' (parked, off " +
+        "their Home). Pass `standing` to read just one of those.\n\n" +
         "A task may carry `note_mode` ('keep'|'enrich', ADR-067): the user wants its CONTENT merged into a project " +
         "note. When asked to process these (\"인박스 처리\", \"merge my notes\", or the task itself is your assignment):\n" +
         "1. Collect the queue: every OPEN task with a note_mode, PLUS — a manual done is \"the work is finished\", " +
@@ -639,11 +641,12 @@ export function buildServer(remote?: RemoteOptions): McpServer {
         status: z.enum(["open", "all"]).optional().describe("open (default) = not done; all = include done"),
         project: z.string().optional().describe("Only tasks tagged to this project (slug)"),
         q: z.string().optional().describe("Filter by title/body substring (server-side)"),
+        standing: z.enum(["important", "normal", "backlog"]).optional().describe("Only tasks with this standing — 'important' = what the user marked as most important"),
         path: z.string().optional().describe("Project root (default: cwd — used only to find your token/API)"),
       },
     },
-    async ({ status, project, q, path }) => {
-      const res = await pullTasks(rootOf(path), withAuth({ status, project, q }));
+    async ({ status, project, q, standing, path }) => {
+      const res = await pullTasks(rootOf(path), withAuth({ status, project, q, standing }));
       if (!res.ok || !res.tasks) return issueFail("List tasks", res.code, res.message);
       return json({ ok: true, count: res.tasks.length, tasks: res.tasks });
     },
@@ -669,7 +672,11 @@ export function buildServer(remote?: RemoteOptions): McpServer {
         "- `dedup_key` — REQUIRED whenever you are re-scanning or generating a batch (anything that could run twice). " +
         "Re-posting the same key updates that task instead of piling up duplicates. Use a stable key derived from the " +
         "SUBJECT, not the wording — e.g. 'stale-doc:docs/deploy.md', not a hash of the sentence.\n" +
-        "- `tags` — free labels; also how you carry priority or batch, e.g. ['p1'] or ['audit-2026-07'].\n" +
+        "- `tags` — free labels, e.g. a batch: ['audit-2026-07']. Priority is NOT a tag — it is `standing`.\n" +
+        "- `standing` (ADR-135) — 'important' puts the task above everything on the user's list (use it only when " +
+        "it really is urgent/important — the user's own star); 'backlog' parks it in a folded section, off their " +
+        "Home: use it for ideas and nice-to-haves nobody asked you to act on now, so they don't bury the real list. " +
+        "Omit for normal.\n" +
         "- `note_mode` (ADR-067) — set it when the task's CONTENT should end up in a project note once processed: " +
         "'keep' = merge the body/thread as-is, 'enrich' = research/verify before merging. `note` names the target note " +
         "(slug); omit it and the processing agent picks the destination by search. A capture like \"fold this finding " +
@@ -685,7 +692,8 @@ export function buildServer(remote?: RemoteOptions): McpServer {
           .describe("Markdown detail: why it matters, what 'done' looks like, and a [label](url) link to the evidence. Renders with clickable links."),
         project: z.string().optional().describe("Tag the task to a project (slug). Omit for a personal Inbox task. (You must belong to its workspace.)"),
         workspace: z.string().optional().describe("Which workspace an Inbox task lives in (slug) — only needed with no project AND you belong to several workspaces"),
-        tags: z.array(z.string()).optional().describe("Free personal labels — also priority/batch, e.g. ['p1','audit-2026-07']"),
+        tags: z.array(z.string()).optional().describe("Free personal labels, e.g. a batch ['audit-2026-07'] (priority is `standing`, not a tag)"),
+        standing: z.enum(["important", "normal", "backlog"]).optional().describe("important = top of the user's list; backlog = parked, off Home (ideas nobody asked you to act on now). Omit for normal."),
         due_on: z.string().optional().describe("Due date as YYYY-MM-DD"),
         dedup_key: z.string().optional().describe("Stable per-subject key, required for re-scans/batches (e.g. 'stale-doc:docs/deploy.md') — re-posting updates instead of duplicating"),
         note_mode: z.enum(["keep", "enrich"]).optional().describe("Note-ification intent (ADR-067): this task's content should become a note — keep = merge as-is, enrich = research first"),
@@ -694,8 +702,8 @@ export function buildServer(remote?: RemoteOptions): McpServer {
         path: z.string().optional().describe("Project root (default: cwd — a linked checkout auto-tags its project)"),
       },
     },
-    async ({ title, body, project, workspace, tags, due_on, dedup_key, note_mode, note, skill, path }) => {
-      const res = await createTask(rootOf(path), withAuth({ title, body, slug: project, workspace, tags, due_on, dedup_key, note_mode, note, skill }));
+    async ({ title, body, project, workspace, tags, standing, due_on, dedup_key, note_mode, note, skill, path }) => {
+      const res = await createTask(rootOf(path), withAuth({ title, body, slug: project, workspace, tags, standing, due_on, dedup_key, note_mode, note, skill }));
       if (!res.ok || !res.task) {
         const wsHint = res.workspaces?.length ? ` Workspaces: ${JSON.stringify(res.workspaces)}` : "";
         return issueFail("Add task", res.code, `${res.message ?? ""}${wsHint}`);
@@ -768,7 +776,7 @@ export function buildServer(remote?: RemoteOptions): McpServer {
     {
       title: "Edit a task",
       description:
-        "Edit one of your PERSONAL tasks — title, body, due date, tags. Pass only what changes; the rest stays. Use it " +
+        "Edit one of your PERSONAL tasks — title, body, due date, tags, standing. Pass only what changes; the rest stays. Use it " +
         "to keep a task honest as work evolves (sharpen the title, add findings/links to the body, move the due date, " +
         "retag) instead of re-adding a near-duplicate. `tags` REPLACES the whole set. An empty string clears body, " +
         "due_on, note_mode, or note. Get the id from list_tasks (or the add_task response). For done/reopen use " +
@@ -783,10 +791,11 @@ export function buildServer(remote?: RemoteOptions): McpServer {
         note_mode: z.enum(["keep", "enrich", ""]).optional().describe("Note-ification intent (ADR-067): keep = merge as-is, enrich = research first. Empty string switches it off (and clears the target)."),
         note: z.string().optional().describe("Target note slug for the merge. Empty string clears the target (agent picks). Implies note_mode 'keep' when unset."),
         skill: z.string().optional().describe("Skill name (ADR-068/070) for the merge — personal names win over same-named team skills. Empty string clears (falls back to the 'task_note' default). See `skills`."),
+        standing: z.enum(["important", "normal", "backlog"]).optional().describe("important = top of the user's list; normal; backlog = parked, off Home (ADR-135)"),
         path: z.string().optional().describe("Project root (default: cwd — used only to find your token/API)"),
       },
     },
-    async ({ id, title, body, due_on, tags, note_mode, note, skill, path }) => {
+    async ({ id, title, body, due_on, tags, note_mode, note, skill, standing, path }) => {
       const res = await updateTask(rootOf(path), withAuth({
         id,
         title,
@@ -796,6 +805,7 @@ export function buildServer(remote?: RemoteOptions): McpServer {
         note_mode: note_mode === "" ? null : note_mode,
         note: note === "" ? null : note,
         skill: skill === "" ? null : skill,
+        standing,
       }));
       if (!res.ok || !res.task) return issueFail("Update task", res.code, res.message);
       return json({ ok: true, task: res.task });

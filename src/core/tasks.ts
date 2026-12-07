@@ -9,6 +9,8 @@ import { authContext, request, fail } from "./issues.js";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
+export type TaskStanding = "important" | "normal" | "backlog";
+
 export interface Task {
   id: string;
   title: string;
@@ -16,6 +18,9 @@ export interface Task {
   done: boolean;
   due_on: string | null;
   tags: string[];
+  /** Where it sits in the list (cloud ADR-135): important = above everything, under any sort;
+   * backlog = parked in a folded section, off Home. Absent from servers older than 2026-12. */
+  standing?: TaskStanding;
   origin: string;
   /** Note-ification intent (ADR-067): keep = merge content as-is into a note, enrich = research
    * first, null = plain task. The processing loop scans open tasks that carry a mode. */
@@ -52,6 +57,8 @@ export interface PullTasksParams {
   status?: "open" | "all";
   /** Server-side text filter: title/body substring. */
   q?: string;
+  /** Only tasks with this standing (ADR-135). */
+  standing?: TaskStanding;
 }
 
 /** List the token user's personal tasks (open by default). */
@@ -62,6 +69,7 @@ export async function pullTasks(path: string, params: PullTasksParams = {}): Pro
   if (params.status === "all") qs.push("status=all");
   if (params.project) qs.push(`slug=${encodeURIComponent(params.project)}`);
   if (params.q) qs.push(`q=${encodeURIComponent(params.q)}`);
+  if (params.standing) qs.push(`standing=${params.standing}`);
   const res = await request(`${ctx.apiUrl}/tasks-pull${qs.length ? `?${qs.join("&")}` : ""}`, ctx.token);
   if (!res.ok) return fail(res, "pull");
   return { ok: true, root: ctx.root, tasks: (res.body?.tasks ?? []) as Task[] };
@@ -88,6 +96,8 @@ export interface CreateTaskParams {
   note?: string;
   /** Skill name (ADR-068) — how the note should be written. Omit for the 'task_note' default. */
   skill?: string;
+  /** important / normal / backlog (ADR-135). Omit for normal; on a dedup re-post, omitting keeps it. */
+  standing?: TaskStanding;
 }
 
 export interface TaskWriteResult {
@@ -139,6 +149,8 @@ export interface UpdateTaskParams {
   note?: string | null;
   /** Skill name (ADR-068); null clears (falls back to the 'task_note' default). */
   skill?: string | null;
+  /** important / normal / backlog (ADR-135). */
+  standing?: TaskStanding;
 }
 
 /** Edit one of the token user's personal tasks — only the passed keys change. Promoted tasks
@@ -155,7 +167,8 @@ export async function updateTask(path: string, params: UpdateTaskParams): Promis
   if (params.note_mode !== undefined) payload.note_mode = params.note_mode;
   if (params.note !== undefined) payload.note = params.note;
   if (params.skill !== undefined) payload.skill = params.skill;
-  if (Object.keys(payload).length === 1) return { ok: false, code: "no_fields", message: "Pass at least one field to change (title, body, due_on, tags, note_mode, note, skill)." };
+  if (params.standing !== undefined) payload.standing = params.standing;
+  if (Object.keys(payload).length === 1) return { ok: false, code: "no_fields", message: "Pass at least one field to change (title, body, due_on, tags, note_mode, note, skill, standing)." };
   const res = await request(`${ctx.apiUrl}/tasks-update`, ctx.token, payload);
   if (!res.ok) return fail(res, "update") as TaskWriteResult;
   return { ok: true, task: res.body?.task };
@@ -219,6 +232,7 @@ export async function createTask(path: string, params: CreateTaskParams): Promis
     note_mode: params.note_mode,
     note: params.note,
     skill: params.skill,
+    standing: params.standing,
   });
   if (!res.ok) {
     const r = fail(res, "create") as TaskWriteResult;
