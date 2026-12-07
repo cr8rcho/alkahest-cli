@@ -1,4 +1,4 @@
-import { pullTasks } from "../core/tasks.js";
+import { pullTasks, type TaskStanding } from "../core/tasks.js";
 
 /**
  * `alkahest tasks list` — the account's personal tasks (cloud ADR-049), read-only from the CLI.
@@ -12,11 +12,17 @@ const die = (msg: string): void => {
   process.exitCode = 1;
 };
 
-export interface TasksListOptions { path?: string; project?: string; q?: string; all?: boolean; api?: string; json?: boolean }
+export interface TasksListOptions { path?: string; project?: string; q?: string; all?: boolean; standing?: string; api?: string; json?: boolean }
+
+const STANDINGS = ["important", "normal", "backlog"];
 
 export async function tasksList(options: TasksListOptions): Promise<void> {
+  if (options.standing && !STANDINGS.includes(options.standing)) {
+    return die(`--standing must be one of: ${STANDINGS.join(", ")}`);
+  }
   const res = await pullTasks(options.path || ".", {
     api: options.api, project: options.project, q: options.q, status: options.all ? "all" : "open",
+    standing: options.standing as TaskStanding | undefined,
   });
   if (!res.ok || !res.tasks) {
     const hints: Record<string, string> = {
@@ -33,8 +39,10 @@ export async function tasksList(options: TasksListOptions): Promise<void> {
       t.pending_notes ? `${t.pending_notes} pending note(s)` : "",
       t.open_questions ? `${t.open_questions} open question(s)` : "",
       t.note_mode ? `note:${t.note_mode}` : "",
+      t.standing === "backlog" ? "backlog" : "",
     ].filter(Boolean).join(", ");
-    console.log(`  ${t.done ? "✓" : "·"} ${t.id}  ${t.title}${t.due_on ? `  (due ${t.due_on})` : ""}${t.project ? `  [${t.project.slug}]` : ""}${flags ? `  — ${flags}` : ""}`);
+    // ★ marks what the user starred (ADR-135) — it leads their list on the web.
+    console.log(`  ${t.done ? "✓" : t.standing === "important" ? "★" : "·"} ${t.id}  ${t.title}${t.due_on ? `  (due ${t.due_on})` : ""}${t.project ? `  [${t.project.slug}]` : ""}${flags ? `  — ${flags}` : ""}`);
     if (t.url) console.log(`      ${t.url}`);
   }
 }
