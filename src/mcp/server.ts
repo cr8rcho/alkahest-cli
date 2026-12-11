@@ -16,11 +16,14 @@ import { listHistory } from "../core/history.js";
 import { findProjectRoot } from "../core/project.js";
 import { checkForUpdate, cachedUpdateStatus } from "../core/version.js";
 import { ICON_128_DATA_URI } from "./icon128.js";
+import { setAgentClient } from "../core/agentClient.js";
 import { fetchPublishedMap } from "../core/mapFetch.js";
 import { matchScreen, overview, screenDetail, whoCalls } from "../core/mapQuery.js";
 import type { ProductMap, Screen } from "../core/types.js";
 
 // Re-exported so the hosted repo's /api/mcp route needs no direct SDK dependency (ADR-095, hosted repo).
+// withAgentClient: the hosted route scopes the caller's tool name to one request (hosted ADR-138).
+export { withAgentClient } from "../core/agentClient.js";
 export { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 
 const require = createRequire(import.meta.url);
@@ -64,6 +67,15 @@ export function buildServer(remote?: RemoteOptions): McpServer {
       { src: "https://www.alkahest.app/icon.svg?v=9", mimeType: "image/svg+xml", sizes: ["any"] },
     ],
   });
+  // Which tool this local server serves (hosted ADR-138): the MCP handshake's clientInfo, sent on every
+  // hosted call so the web can mark the agent chip with the tool maker. One stdio process = one client.
+  // Remote mode is stateless (no handshake on a tool call): the hosted route sets it per request instead.
+  if (!remote) {
+    server.server.oninitialized = () => {
+      const c = server.server.getClientVersion();
+      setAgentClient(c?.name, c?.version);
+    };
+  }
   const rootOf = (path?: string) => resolve(path ?? process.cwd());
   /** Thread the connector's token/api into a core call's params (no-op for local stdio). */
   const withAuth = <const T extends object>(params: T): T =>

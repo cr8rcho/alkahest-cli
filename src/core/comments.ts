@@ -1,3 +1,4 @@
+import { agentClientHeaders } from "./agentClient.js";
 import { resolve } from "node:path";
 import { loadCredentials, resolveApiUrl, resolveToken } from "./credentials.js";
 import { resolveProject } from "./project.js";
@@ -89,7 +90,7 @@ async function getJson(
 ): Promise<{ ok: boolean; status: string; body: any }> {
   let res: Response;
   try {
-    res = await fetch(url, { headers: { authorization: `Bearer ${token}` } });
+    res = await fetch(url, { headers: { authorization: `Bearer ${token}`, ...agentClientHeaders() } });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     return { ok: false, status: "network", body: { error: `could not reach ${url} (${msg})` } };
@@ -166,7 +167,7 @@ async function postJson(
   try {
     res = await fetch(url, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...agentClientHeaders() },
       body: JSON.stringify(body),
     });
   } catch (err) {

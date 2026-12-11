@@ -1,3 +1,4 @@
+import { agentClientHeaders } from "./agentClient.js";
 import { loadCredentials, resolveApiUrl, resolveToken } from "./credentials.js";
 import { resolveProject } from "./project.js";
 
@@ -128,8 +129,8 @@ async function request(
   let res: Response;
   try {
     res = await fetch(url, body === undefined
-      ? { headers: { authorization: `Bearer ${token}` } }
-      : { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}` }, body: JSON.stringify(body) });
+      ? { headers: { authorization: `Bearer ${token}`, ...agentClientHeaders() } }
+      : { method: "POST", headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...agentClientHeaders() }, body: JSON.stringify(body) });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     return { ok: false, status: "network", body: { error: `could not reach ${url} (${msg})` } };
