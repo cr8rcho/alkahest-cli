@@ -1,3 +1,4 @@
+import { agentClientHeaders } from "./agentClient.js";
 import { loadCredentials, resolveApiUrl, resolveToken } from "./credentials.js";
 
 /**
@@ -70,7 +71,7 @@ export async function listProjects(params: ListProjectsParams = {}): Promise<Lis
 
   let res: Response;
   try {
-    res = await fetch(`${apiUrl}/list-projects`, { headers: { authorization: `Bearer ${token}` } });
+    res = await fetch(`${apiUrl}/list-projects`, { headers: { authorization: `Bearer ${token}`, ...agentClientHeaders() } });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     return { ok: false, code: "network", message: `could not reach ${apiUrl}/list-projects (${msg})` };

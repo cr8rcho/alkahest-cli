@@ -1,3 +1,4 @@
+import { agentClientHeaders } from "./agentClient.js";
 import type { ProductMap } from "./types.js";
 import { resolveApiUrl } from "./credentials.js";
 
@@ -18,7 +19,7 @@ export async function fetchPublishedMap(opts: {
   const base = resolveApiUrl(opts.api, {});
   const url = `${base}/map/${encodeURIComponent(opts.project)}${opts.mapSlug ? `/${encodeURIComponent(opts.mapSlug)}` : ""}/map.json`;
   try {
-    const res = await fetch(url, { headers: { authorization: `Bearer ${opts.token}` } });
+    const res = await fetch(url, { headers: { authorization: `Bearer ${opts.token}`, ...agentClientHeaders() } });
     if (!res.ok) return null;
     return (await res.json()) as ProductMap;
   } catch {

@@ -1,3 +1,4 @@
+import { agentClientHeaders } from "./agentClient.js";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { createRequire } from "node:module";
@@ -83,7 +84,7 @@ async function postJson(
   try {
     res = await fetch(url, {
       method: "POST",
-      headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+      headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...agentClientHeaders() },
       body: JSON.stringify(body),
     });
   } catch (err) {
