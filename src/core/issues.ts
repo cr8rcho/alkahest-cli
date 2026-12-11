@@ -64,6 +64,8 @@ export interface Issue {
   archived_at?: string | null;
   /** Unresolved decision questions on this issue (ADR-020). >0 ⇒ awaiting a human answer. */
   open_questions?: number;
+  /** Agent sessions on the issue right now (hosted ADR-139) — absent from servers older than 2026-12. */
+  working?: import("./work.js").WorkingEntry[];
   created_by: string | null;
   created_at: string;
   updated_at: string;

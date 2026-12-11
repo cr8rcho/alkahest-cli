@@ -17,6 +17,7 @@ import { findProjectRoot } from "../core/project.js";
 import { checkForUpdate, cachedUpdateStatus } from "../core/version.js";
 import { ICON_128_DATA_URI } from "./icon128.js";
 import { setAgentClient } from "../core/agentClient.js";
+import { beatWork, LOCAL_TTL_MIN, REMOTE_TTL_MIN, remoteSessionKey, startWork, stopWork, WorkKeeper } from "../core/work.js";
 import { fetchPublishedMap } from "../core/mapFetch.js";
 import { matchScreen, overview, screenDetail, whoCalls } from "../core/mapQuery.js";
 import type { ProductMap, Screen } from "../core/types.js";
@@ -48,7 +49,7 @@ export interface RemoteOptions {
   api?: string;
 }
 
-export function buildServer(remote?: RemoteOptions): McpServer {
+export function buildServer(remote?: RemoteOptions, opts: { keeper?: WorkKeeper } = {}): McpServer {
   const server = new McpServer({
     name: "alkahest",
     title: "Alkahest",
@@ -77,6 +78,29 @@ export function buildServer(remote?: RemoteOptions): McpServer {
     };
   }
   const rootOf = (path?: string) => resolve(path ?? process.cwd());
+  // Work presence (hosted ADR-139). Local: this process IS the agent session — the keeper holds its
+  // session id and branch and keeps its rows alive while the session is busy. Remote: one session per
+  // connector token, and every tool call extends its rows (no process outlives a request).
+  const keeper = remote ? null : (opts.keeper ?? new WorkKeeper(process.cwd()));
+  const workSession = remote ? remoteSessionKey(remote.token) : keeper!.session;
+  {
+    const register = server.registerTool.bind(server) as (...a: any[]) => any;
+    (server as any).registerTool = (name: string, config: unknown, cb: (...a: any[]) => any) =>
+      register(name, config, async (...args: any[]) => {
+        if (keeper) {
+          keeper.touch();
+          return cb(...args);
+        }
+        // Remote: extend this connection's live rows alongside the call (a no-op when it has none).
+        const [out] = await Promise.all([
+          cb(...args),
+          name === "start_work" || name === "stop_work"
+            ? Promise.resolve()
+            : beatWork(process.cwd(), { token: remote!.token, api: remote!.api, session: workSession, ttl: REMOTE_TTL_MIN }).catch(() => undefined),
+        ]);
+        return out;
+      });
+  }
   /** Thread the connector's token/api into a core call's params (no-op for local stdio). */
   const withAuth = <const T extends object>(params: T): T =>
     remote ? { ...params, token: remote.token, api: remote.api } : params;
@@ -528,7 +552,8 @@ export function buildServer(remote?: RemoteOptions): McpServer {
         "when you mean the stage, the id when you mean that exact status). Each issue carries derived " +
         "state: done (terminal status), actionable (not done, nothing unfinished blocks it, and no open decision " +
         "question awaits an answer), and awaitingDecision (open_questions > 0) — use actionable issues to decide what " +
-        "to work on next. When you hit a decision you need the user to make mid-task, post it with ask_issue (the issue " +
+        "to work on next. Each issue also carries `working` (ADR-139): the agent sessions — yours or teammates' — on it " +
+        "right now, with their notes; call start_work when you take one up. When you hit a decision you need the user to make mid-task, post it with ask_issue (the issue " +
         "stops being actionable until they answer and you resolve_issue_question). Read the thread with issue_comments. " +
         "Needs an API token and a named project — pass `project` (a slug from list_projects) unless the folder is a linked checkout or ALKAHEST_PROJECT is set. No publish required.",
       inputSchema: {
@@ -629,7 +654,8 @@ export function buildServer(remote?: RemoteOptions): McpServer {
         "read it with task_comments, fold it into the body (update_task), then resolve_task_comment. Each task also " +
         "carries `url`, its page on the web — link it when you tell the user about a task, and `standing` " +
         "(ADR-135): 'important' (the user starred it — it leads their list), 'normal', or 'backlog' (parked, off " +
-        "their Home). Pass `standing` to read just one of those.\n\n" +
+        "their Home). Pass `standing` to read just one of those. Each open task carries `working` (ADR-139): the agent " +
+        "sessions on it right now, each with its `note` — check it before you start on a task (see start_work).\n\n" +
         "A task may carry `note_mode` ('keep'|'enrich', ADR-067): the user wants its CONTENT merged into a project " +
         "note. When asked to process these (\"인박스 처리\", \"merge my notes\", or the task itself is your assignment):\n" +
         "1. Collect the queue: every OPEN task with a note_mode, PLUS — a manual done is \"the work is finished\", " +
@@ -747,6 +773,64 @@ export function buildServer(remote?: RemoteOptions): McpServer {
       const res = await completeTask(rootOf(path), withAuth({ id, reopen }));
       if (!res.ok || !res.task) return issueFail(reopen ? "Reopen task" : "Complete task", res.code, res.message);
       return json({ ok: true, task: res.task });
+    },
+  );
+
+  // ---- work presence (hosted ADR-139): "this agent session is on this task / issue" ----
+  server.registerTool(
+    "start_work",
+    {
+      title: "Start working on a task or issue",
+      description:
+        "Say that THIS agent session is working on a task or an issue, so other agents (the user's other sessions, " +
+        "teammates' agents) and the user see it on the item: a \"Working\" chip with your tool's mark, and your `note` " +
+        "under the title. Call it when you START on an item from list_tasks or issues — before editing code or notes " +
+        "for it. It is presence, not a lock: it never refuses. The result's `others` lists the sessions already on the " +
+        "item, each with its `note` (what it is doing) — read them: if your part overlaps theirs, pick another item or " +
+        "ask the user; if it is a different part, go ahead and say which part in your note. For queue-style work " +
+        "(processing an inbox, sweeping a backlog) skip items whose `working` list is not empty. Calling again on the " +
+        "same item updates your note. You do NOT need to renew it: this server keeps it alive while your session is " +
+        "active and it disappears shortly after the session ends. Completing the task (complete_task) or moving the " +
+        "issue to a done status clears it; if you stop without finishing, call stop_work. Needs an API token.",
+      inputSchema: {
+        task: z.string().optional().describe("Task id (from list_tasks / add_task)"),
+        issue: z.string().optional().describe("Issue id, or its number (12 / '#12') together with `project`"),
+        project: z.string().optional().describe("Project slug — required when `issue` is a number"),
+        note: z.string().optional().describe("One line: what you are doing on it ('migration 0178', 'settings screen layout'). Shown to people and other agents."),
+        path: z.string().optional().describe("Project root (default: cwd — used only to find your token/API)"),
+      },
+    },
+    async ({ task, issue, project, note, path }) => {
+      if (!task === !issue) return text("Pass exactly one of `task` or `issue`.");
+      const branch = keeper ? await keeper.getBranch() : null;
+      const res = await startWork(rootOf(path), withAuth({
+        task, issue, slug: project, note, branch, session: workSession, ttl: keeper ? LOCAL_TTL_MIN : REMOTE_TTL_MIN,
+      }));
+      if (!res.ok) return issueFail("Start work", res.code, res.message);
+      keeper?.started();
+      return json({ ok: true, item: res.item, others: res.others ?? [] });
+    },
+  );
+
+  server.registerTool(
+    "stop_work",
+    {
+      title: "Stop working on a task or issue",
+      description:
+        "Take this session's \"Working\" mark off a task or issue you stopped on WITHOUT finishing it (handing it back, " +
+        "switching to something else, blocked). Not needed after complete_task or completing an issue — that clears it. " +
+        "Name nothing to clear every item this session is on.",
+      inputSchema: {
+        task: z.string().optional().describe("Task id"),
+        issue: z.string().optional().describe("Issue id, or its number together with `project`"),
+        project: z.string().optional().describe("Project slug — required when `issue` is a number"),
+        path: z.string().optional().describe("Project root (default: cwd — used only to find your token/API)"),
+      },
+    },
+    async ({ task, issue, project, path }) => {
+      const res = await stopWork(rootOf(path), withAuth({ task, issue, slug: project, session: workSession }));
+      if (!res.ok) return issueFail("Stop work", res.code, res.message);
+      return json({ ok: true, removed: res.removed ?? 0 });
     },
   );
 

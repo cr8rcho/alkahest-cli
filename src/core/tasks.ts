@@ -36,6 +36,8 @@ export interface Task {
   project: { slug: string; name: string | null } | null;
   /** The task's page on the web (/home/tasks/:id, cloud ADR-120) — absent from servers older than 2026-12. */
   url?: string;
+  /** Agent sessions on the task right now (hosted ADR-139) — absent from servers older than 2026-12. */
+  working?: import("./work.js").WorkingEntry[];
 }
 
 export interface TasksResult {
