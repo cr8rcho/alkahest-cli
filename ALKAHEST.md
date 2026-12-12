@@ -96,7 +96,7 @@ Call {  // 호출
 
  publish   map.json을 호스팅 뷰어(alkahest.app)에 업로드 → 공유 링크에서 그래프 탐색
            (지도를 "보는" 유일한 경로 — 로컬 대시보드/view는 제거됨. 가입 + 토큰 필요)
- (요약·PRD는 LLM이 필요 — Alkahest가 직접 안 하고, MCP로 연결된 에이전트가 작성, §7)
+ (요약·PRD는 LLM이 필요 — Alkahest가 직접 안 하고, 호스팅 MCP 서버에 붙은 에이전트가 노트로 작성, §7)
 ```
 
 ## 5. 산출물 — `.alkahest/`
@@ -119,24 +119,28 @@ Call {  // 호출
 alkahest scan [path]      # 분석 → .alkahest/map.json  (기본: cwd, 증분)
 alkahest scan --full      # 기준선 무시하고 전체 재스캔
 alkahest publish          # 지도를 호스팅 뷰어에 업로드 → 공유 링크 (지도를 보는 유일한 경로)
-alkahest mcp              # MCP 서버(stdio) — 에이전트가 제품 지도 질의 (키 불필요, §7)
-alkahest hook install     # git post-commit/post-merge에 자동 scan 설치 (diff 자동 갱신, §10)
+alkahest login / logout / status   # 로그인 토큰(~/.alkahest) 저장·삭제·확인
+alkahest link / setup     # 폴더 ↔ 프로젝트 연결(.alkahest/project.json + CLAUDE.md 프로젝트 블록); setup은 호스팅 MCP 서버를 Claude Code에 등록 (§7)
+alkahest notes import <dir>        # 로컬 md 폴더 → 노트 (멱등)
+alkahest preset list|install|update  # 프리셋(계정 스킬 + 리포 파일)
+alkahest update           # CLI 업데이트 (--check)
 ```
 
 대상은 **단일 프로젝트(코드베이스) 하나**. `scan`은 기본 **증분**(§11).
+CLI에는 **로컬 기계가 있어야 하는 일만** 남는다(호스팅 ADR-140, 2026-12). 로컬 MCP 서버(`alkahest mcp` — 이제 안내만 출력하고 종료), `hook`, `map overview|screen|who-calls`(미발행 맵 읽기), 그리고 서버 API를 감싸던 사람용 명령(`issues`·`comments`·`notes`(`import` 제외)·`skills`·`maps`·`search`·`tasks`·`projects`·`history`)은 제거됐다 — 같은 일을 호스팅 MCP 도구가 한다.
 
 ## 7. 키 불필요 — 추론은 에이전트가
 
 **Alkahest의 핵심 산출물은 결정론적 `map.json`이며, LLM/키가 전혀 필요 없다.** Alkahest는 LLM을 직접 호출하지 않는다. 요약·PRD·요구사항 같은 서술형 출력이 필요하면 **호출한 에이전트(Claude Code/Codex/Cursor)가** 추론한다 — 그 에이전트가 이미 LLM이므로.
 
 - **핵심 원칙**: scan→`map.json`→view 는 전부 결정론적, 키 없음. 서술형 글쓰기는 에이전트의 몫.
-- 에이전트 통합: **MCP 서버 — 구현 완료** (`alkahest mcp`, stdio). 도구 `scan`/`overview`/`get_screen`/`who_calls` 노출, 추론(요약·PRD)은 호출 에이전트가 수행. 도구 description에 사용법이 담겨 **Skill 없이도 동작** — Skill은 워크플로 방법론이 필요할 때 나중에 얹는 선택적 Claude 전용 보강.
-  - 에이전트 MCP 설정: `{ "command": "alkahest", "args": ["mcp"] }` (대상 프로젝트 디렉터리에서 실행).
+- 에이전트 통합: **MCP 서버 — 호스팅** (`https://www.alkahest.app/api/mcp`, OAuth 로그인; OAuth를 못 하는 클라이언트는 `Authorization: Bearer alk_…`). 원래 이 CLI의 `alkahest mcp`(stdio)였으나 호스팅 ADR-140(2026-12)으로 서버 코드가 비공개 웹 리포로 옮겨 갔다. 도구 `overview`/`get_screen`/`who_calls`는 **발행된** 지도를 읽으므로 흐름은 "scan → publish → 질의"다. 추론(요약·PRD)은 호출 에이전트가 수행하고, 결과는 **노트**로 남겨 `link_notes`(`code:s:<screen id>`)로 화면에 잇는다 — `map.json`에 써넣던 `set_summary`/`set_prd`는 없어졌다(이미 발행된 지도의 `summary`·`prd` 필드는 그대로 보인다). 도구 description에 사용법이 담겨 **Skill 없이도 동작**. 도구 목록: https://www.alkahest.app/docs/agent-tools
+  - 등록: `alkahest setup`이 Claude Code 사용자 스코프에 `claude mcp add -s user --transport http alkahest https://www.alkahest.app/api/mcp`. 서버는 폴더를 모르므로 프로젝트는 `link`가 리포 CLAUDE.md에 쓰는 `<!-- alkahest project -->` 블록의 slug를 에이전트가 `project`로 넘긴다.
 - **(폐기) 스탠드얼론 키 모드**: 초기엔 `scan --summarize`/`prd`가 Anthropic SDK로 자체 호출했으나, 에이전트(클코/Codex)를 쓰면 잉여라 제거함(2026-05). `@anthropic-ai/sdk`·`llm.ts`·`prd` 명령 삭제. 필요해지면 i18n 메시지 테이블처럼 선택 의존성으로 되살릴 수 있음.
 
 ## 8. 어댑터 레이어 (다중 플랫폼)
 
-플랫폼별로 갈리는 건 **discover + parse 뿐**이고, resolve/emit/dashboard/MCP/증분은 전부 공유한다. 각 어댑터는 공통 `FrameworkAdapter` 인터페이스(`detect`/`discover`/`parse`)를 구현하며, 파싱 방식은 자유(어댑터마다 다름). 새 플랫폼 = 어댑터 하나 추가 + `ADAPTERS` 등록.
+플랫폼별로 갈리는 건 **discover + parse 뿐**이고, resolve/emit/증분은 전부 공유한다. 각 어댑터는 공통 `FrameworkAdapter` 인터페이스(`detect`/`discover`/`parse`)를 구현하며, 파싱 방식은 자유(어댑터마다 다름). 새 플랫폼 = 어댑터 하나 추가 + `ADAPTERS` 등록.
 
 | 어댑터 | 화면 | 이동 | 호출 | 파서 |
 |---|---|---|---|---|
@@ -159,8 +163,8 @@ alkahest hook install     # git post-commit/post-merge에 자동 scan 설치 (di
 - **CLI**: 가벼운 인자 파서 (commander 또는 자체).
 - **파싱**: `ts-morph` (TS 컴파일러 래퍼, TSX·타입 해석에 가장 ergonomic) 1순위. 멀티언어 확장 시 tree-sitter 고려.
 - **LLM**: Alkahest는 **직접 호출 안 함**. 요약·PRD는 MCP로 연결된 에이전트가 작성(§7). (구 `@anthropic-ai/sdk` 의존성은 제거됨.)
-- **MCP**: `@modelcontextprotocol/sdk` + `zod`(v3) — 에이전트 모드 서버.
-- **대시보드 그래프**: 자체 SVG force-directed (외부 CDN 없이 자기완결 HTML에 인라인, 시드 고정으로 결정론적).
+- **MCP**: 이 리포에는 없음 — 서버는 호스팅 웹 리포(`lib/mcp/server/`)에 있다(호스팅 ADR-140). `@modelcontextprotocol/sdk`·`zod` 의존성도 함께 빠졌다.
+- **그래프 렌더링**: 호스팅 뷰어 소관(§5). (구 로컬 대시보드는 자체 SVG force-directed였다.)
 
 > octokit 제약(ESM/tsx 깨짐)은 (구) 원격 경로 얘기였고, 신 방향은 **로컬 파일 직접 분석**이라 무관. → [[verify-lib-via-next-route]]
 
@@ -169,7 +173,7 @@ alkahest hook install     # git post-commit/post-merge에 자동 scan 설치 (di
 - **Phase 0 — Scaffold**: package.json / tsconfig / CLI 엔트리 / `.alkahest/` 규약.
 - **Phase 1 — Screen Graph (정적, LLM 없음)**: Next app-router 화면 발견 + 이동 엣지 + `map.json`. CLI `scan`. 콘솔로 그래프 검증.
 - **Phase 2 — Dashboard**: 자기완결 `index.html` (그래프 + 화면 상세 패널 + 기능 목록). `view`. *(이후 제거 — 뷰어는 호스팅 서비스로 일원화, §5)*
-- **Phase 3 — 에이전트 통합(MCP)**: `alkahest mcp` 서버. 요약·PRD는 에이전트가 작성(키 불필요). ~~초기 스탠드얼론 키 모드(scan --summarize/prd)~~ 는 제거됨(§7).
+- **Phase 3 — 에이전트 통합(MCP)**: `alkahest mcp` 서버. 요약·PRD는 에이전트가 작성(키 불필요). ~~초기 스탠드얼론 키 모드(scan --summarize/prd)~~ 는 제거됨(§7). *(이후 서버는 호스팅으로 이전 — 호스팅 ADR-140, §7)*
 - **Phase 4 — 확장**: pages router / React Router / Vite, 그리고 **런타임 스크린샷 보강(Playwright)** — 진짜 렌더 썸네일을 노드에 입힘 (선택).
 
 ## 11. 증분 업데이트 (diff-driven)
@@ -179,15 +183,12 @@ alkahest hook install     # git post-commit/post-merge에 자동 scan 설치 (di
 
 - **기준선**: `map.json`의 `meta.fileHashes`(또는 git tree)와 현재 파일을 비교 → 변경/추가/삭제된 화면 파일 집합 도출.
 - **재처리 범위**: 바뀐 화면만 재파싱하고, 그 화면을 가리키던/가리키는 **엣지만** 재해석. (요약은 에이전트가 채우므로 alkahest 증분 대상 아님.)
-- **트리거 = hook (전달 수단)**: 사람이 매번 치지 않게 hook이 `scan`을 부른다.
-  - git `post-commit` / `post-merge` hook, 또는
-  - Claude Code 하니스 hook(편집 후), 또는
-  - `--watch` 모드(개발 중 파일 감시).
-- 즉 **증분 로직은 `scan` 안에**, **자동 실행은 hook이** 담당. 둘을 분리한다.
+- **트리거는 `scan` 밖에 둔다**: 증분 로직은 `scan` 안에 있고, 언제 돌릴지는 사람·에이전트·CI가 정한다(지도가 쓰이려면 이어서 `publish`).
+  - 한때 `alkahest hook install`이 git `post-commit`/`post-merge`에 자동 `scan`을 심었으나, 설치된 곳도 부르는 곳도 없어 제거했다(호스팅 ADR-140 §2-2). 필요하면 사용자가 자기 git hook에서 `alkahest scan`을 부르면 된다.
 
 **구현 완료**: `scan`은 기본 증분 — `map.json`의 `fileHashes`와 비교해 **해시가 같은 화면은 재파싱하지 않고 보존**, 변경/추가만 재처리, 삭제된 화면을 가리키던 내부 이동은 미해결로 강등.
 
-> **화면 해시 = 그 화면의 파스가 읽은 모든 파일**(§8). 어댑터가 `deps()`로 알려준 레이아웃·렌더 컴포넌트의 내용까지 함께 해싱하므로, `page.tsx`는 그대로인데 셸만 고친 경우에도 그 화면이 재파싱된다. 화면 파일만 해싱하면 코드와 어긋난 엣지 집합을 조용히 재사용하게 된다. 같은 이유로 재사용 시 엣지는 `loc.file`이 아니라 **소유 화면 id**로 고른다 — 레이아웃에서 선언된 엣지의 `loc`은 그 레이아웃을 가리키기 때문. `--full`로 전체 재스캔. `alkahest hook install`이 git `post-commit`/`post-merge`에 멱등하게 자동 `scan`을 심는다(`uninstall`로 제거). 미구현: `--watch`, Claude Code 하니스 hook 연동.
+> **화면 해시 = 그 화면의 파스가 읽은 모든 파일**(§8). 어댑터가 `deps()`로 알려준 레이아웃·렌더 컴포넌트의 내용까지 함께 해싱하므로, `page.tsx`는 그대로인데 셸만 고친 경우에도 그 화면이 재파싱된다. 화면 파일만 해싱하면 코드와 어긋난 엣지 집합을 조용히 재사용하게 된다. 같은 이유로 재사용 시 엣지는 `loc.file`이 아니라 **소유 화면 id**로 고른다 — 레이아웃에서 선언된 엣지의 `loc`은 그 레이아웃을 가리키기 때문. `--full`로 전체 재스캔. 미구현: `--watch`.
 
 ## 12. 알려진 트레이드오프 / 열린 질문
 
@@ -200,7 +201,7 @@ alkahest hook install     # git post-commit/post-merge에 자동 scan 설치 (di
 
 ---
 
-_마지막 갱신: 2026-05-30 · 상태: P1~P3(MCP) + 증분/hook + 어댑터(Next·SwiftUI) + force 레이아웃 + 미니멀 스타일(라이트/다크) + **소스 전체 영어화 + 키 모드 제거**. CLI: scan/view/mcp/hook. 다음: 배포(npm publish), MCP 실연동, 어댑터 추가·자식 컴포넌트 추적_
+_마지막 갱신: 2026-12-13 · 상태: CLI는 로컬 일만 — scan/publish/login/logout/status/link/setup/notes import/preset/update (v0.1.122). MCP 서버는 호스팅으로 이전(호스팅 ADR-140), `hook`·`map`·API 래퍼 명령 제거. 다음: 어댑터 추가·자식 컴포넌트 추적_
 
 **그래프 모델:** 엣지에 `kind`("navigate" 사용자이동 / "contains" 구조적포함). 어댑터가 진입점(`ScreenFile.isEntry`)과 contains 후보(대문자 생성자 호출)를 내고, `resolveContains`가 screenIds 교집합만 엣지화. 대시보드는 **force-directed**(시드 고정·결정론적, 중력은 초기 정착만), 시작점은 라벨 `▶`, 직선 엣지(이동 실선/포함 짧은점선/호출 긴점선), 호버 미리보기·클릭 선택·세로 무튕김 드래그.
 

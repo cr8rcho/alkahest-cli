@@ -10,7 +10,7 @@ React-family adapters share JSX signal extraction via `react-jsx.ts`
 
 ## How an adapter is defined (recap — see ALKAHEST.md §8)
 
-Only `discover` + `parse` differ per platform; `resolve`/`emit`/`dashboard`/`mcp` are shared.
+Only `discover` + `parse` differ per platform; `resolve`/`emit`/incremental scan are shared.
 Adding one = a single `FrameworkAdapter` in this folder, registered in `ADAPTERS[]` (`index.ts`).
 
 ```ts

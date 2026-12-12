@@ -71,7 +71,7 @@ export function printStatus(auth: AuthStatus, checkout: CheckoutStatus, opts: { 
     const names = auth.workspaces.map((w) => w.name || w.slug);
     const n = auth.projects?.length ?? 0;
     console.log(`  workspaces  ${names.join(", ")}`);
-    console.log(`  projects    ${n} reachable${n ? "  —  'alkahest projects' lists them" : ""}`);
+    console.log(`  projects    ${n} reachable${n ? "  —  'alkahest link' lists them" : ""}`);
   } else if (auth.state === "authenticated") {
     console.log("  workspaces  none yet — 'alkahest publish' creates your first project");
   }
