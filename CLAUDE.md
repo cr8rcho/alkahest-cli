@@ -18,37 +18,33 @@ product map), plus a hosted viewer so non-developers can read the map from a lin
 
 ## Architecture (open-core)
 
-- **CLI** (`src/`) — public, MIT. Commands: `scan`, `publish`, `login`,
-  `mcp`, `hook`, `comments`, `issues`, `notes`, `update`. Output goes to `<project>/.alkahest/`
-  (`map.json` only).
-- **Hosted service** — the web app (landing + `/account` + the `/p/{slug}` viewer),
-  Supabase backend, and paid-plan logic live in the **separate private
-  [`alkahest`](../alkahest) repo** (open-core split). This MIT CLI talks to it
-  through the `map.json` **data contract** + `alkahest publish`; no renderer code is
-  shared. **One exception since 2026-08 (hosted ADR-095): the MCP server itself IS
-  shared** — the hosted repo depends on this package (`exports["./mcp"]`) and mounts
-  `buildServer(remote)` at `alkahest.app/api/mcp/{token}` as the claude.ai custom
-  connector. See "Touching the MCP server?" below.
+- **CLI** (`src/`) — public, MIT. **Only the jobs that need the local machine** (hosted ADR-140,
+  v0.1.122): `scan`, `publish`, `login` / `logout` / `status`, `link` / `setup`,
+  `notes import <dir>` (the only `notes` subcommand), `preset list|install|update` (+ aliases
+  `docs init`, `presets`), `update`. Output goes to `<project>/.alkahest/` (`map.json` only).
+  `mcp` survives only as a notice: it writes the way to the hosted server to stderr and exits 1.
+- **Hosted service** — the web app (landing + `/home` + the `/p/{slug}` viewer), Supabase
+  backend, paid-plan logic **and the MCP server** live in the **separate private
+  [`alkahest`](../alkahest) repo** (open-core split). This MIT CLI talks to it through the
+  `map.json` **data contract** + `alkahest publish` (and the edge functions behind `notes import`,
+  `preset`, `login`); no renderer or MCP code is shared.
 
-> **Touching the MCP server (`src/mcp/server.ts`)? The connector ships it too.**
-> `buildServer(remote?)` has two consumers: local stdio (`alkahest mcp`, 47 tools) and the
-> hosted remote connector (41 tools — `remote` mode skips scan/publish/set_summary/set_prd/
-> comment_to_issue/check_version and reads the PUBLISHED map via `core/mapFetch.ts`). When you
-> add or change a tool: (1) keep remote mode in mind — a tool that needs the local filesystem
-> must be registered under `if (!remote)`, auth must flow through `withAuth(...)`, and
-> user-facing error hints go through `hinted(...)`; (2) after the npm release, **bump the
-> `@cr8rcho/alkahest` dep in the `alkahest` repo and deploy** — until that lands, the connector
-> keeps serving the previous toolset. The subpath `exports["./mcp"]` is a public API surface:
-> don't rename/remove `buildServer`, `RemoteOptions`, or the transport re-export without
-> coordinating a web-repo change.
+> **The MCP server is not in this repo (hosted ADR-140).** `src/mcp/`, `exports["./mcp"]`, the
+> `@modelcontextprotocol/sdk` / `zod` deps and the `mcpb/` Claude Desktop bundle are gone. Agents
+> connect straight to `https://www.alkahest.app/api/mcp` (OAuth; `Authorization: Bearer alk_…` for
+> clients that can't), and the tool list is documented at https://www.alkahest.app/docs/agent-tools.
+> **Adding or changing an MCP tool is a change in the `alkahest` repo** (`lib/mcp/server/` + that
+> docs page) — a web deploy, no CLI release. The removed CLI commands (`hook`, `map …`, `issues`,
+> `comments`, `notes` other than `import`, `skills`, `maps`, `search`, `tasks`, `projects`,
+> `history`) are not coming back as API wrappers: their jobs are the MCP tools'. A new CLI command
+> belongs here only when it needs this machine (its files, its login, its source tree).
 
 > **`--map` (cloud ADR-011).** A hosted project can hold **many code/issue/note maps** (equal, no
-> default), each with a per-project slug. `publish --map <slug>`, `issues add/pull --map <slug>`,
-> `notes add/list/show/update --map <slug>`
+> default), each with a per-project slug. `publish --map <slug>` and `notes import --map <slug>`
 > pick one; the resolved code map is remembered in `.alkahest/project.json` (`{slug, mapSlug}`) +
 > credentials. Without `--map` the server uses the project's sole map of the type, or returns
 > `ambiguous_map` (surfaced as "pass --map"). Back-compatible — single-map projects are unaffected,
-> so this did **not** bump `MIN_CLI_VERSION`. Resolution lives in `src/core/{publish,issues,project}.ts`.
+> so this did **not** bump `MIN_CLI_VERSION`. Resolution lives in `src/core/{publish,project}.ts`.
 
 **There is no local viewer.** The old `alkahest view` command + `src/assets/dashboard.html`
 renderer + local `index.html` emission were removed (2026-08, web repo ADR) — viewing a map
@@ -57,8 +53,8 @@ owned by `alkahest`, ADR-008). The CLI's job is to build `map.json` and sync it.
 
 ## Auth model
 
-GitHub login (web `/account`) issues per-user `alk_` tokens (sha256-hashed in
-`api_tokens`). The CLI/MCP authenticate with that token; `publish` resolves it to a
+The web app issues per-user `alk_` tokens (sha256-hashed in `api_tokens`). The CLI
+authenticates with that token (agents on the hosted MCP server sign in separately, with OAuth); `publish` resolves it to a
 user and auto-creates the project under their account. Plan limits are enforced
 server-side in the `publish` edge function.
 
@@ -72,25 +68,38 @@ token named `CLI · {hostname}`. It never reads stdin, so an agent's shell tool 
 saved with `tokenOrigin: "browser"`, and only that kind is revoked on the server (`cli-auth`
 `revoke`) when `login --force`/`--token` replaces it or on `logout` — a pasted `--token` may also
 live in an MCP config or a connector URL, so the CLI never revokes it. `--token alk_…` stays the
-no-browser/CI path. Hints point at bare `alkahest login`, not `login --token alk_…`.
+no-browser/CI path, and so is the `ALKAHEST_TOKEN` env (a saved login wins over it — `resolveToken`).
+Hints point at bare `alkahest login`, not `login --token alk_…`.
 
 **Which project — addressing vs. binding.** A project is addressed by its **slug**, not by
-the folder you happen to be in. `resolveProject` (`core/project.ts`) takes the first of:
-explicit slug → `.alkahest/project.json` → creds (path-keyed) → `ALKAHEST_PROJECT`. The middle
-two are written by `publish` and by **`setup` / `link`** (`core/link.ts`, `commands/setup.ts`) —
-the publish-free binder, so a repo with no code map can be bound too. A folder nobody bound has
-no slug, which is why every project-scoped MCP tool still takes a **`project`** param (CLI:
-`--slug`) and why the env var stays as the last resort (a folder-less client pinned to one
-project). Notes/issues/maps never required a publish: their edge functions resolve the slug and
-never look at code maps. When adding a tool, pass the slug through `params.slug`; the answer to
-`no_slug` is "pass `project`, or `alkahest setup <slug>` in this folder" — never "run publish first".
+the folder you happen to be in. For CLI commands, `resolveProject` (`core/project.ts`) takes the
+first of: explicit `--slug` → `.alkahest/project.json` → creds (path-keyed) → `ALKAHEST_PROJECT`
+(the as-built sync script still reads that env). The middle two are written by `publish` and by
+**`setup` / `link`** (`core/link.ts`, `commands/setup.ts`) — the publish-free binder, so a repo
+with no code map can be bound too. Notes/issues/maps never required a publish: their edge
+functions resolve the slug and never look at code maps. For **agents**, the hosted MCP server has
+no folder, so `link` also writes the slug into the repo's `CLAUDE.md` as its own block
+(`writeClaudeProjectLine`):
 
-**MCP registration is per machine, not per repo.** `alkahest setup` registers the stdio server at
-Claude Code's **user** scope (`claude mcp add -s user alkahest -- alkahest mcp`, no env): the
-server takes the token from `alkahest login` and the project from its cwd (Claude Code starts
-user-scope servers in the session's folder — measured 2026-11-27). Don't steer docs or hints back
-to a per-repo `.mcp.json` carrying `ALKAHEST_TOKEN` / `ALKAHEST_PROJECT` — that copy-around
-config is what `setup` replaces (it offers to strip those now-dead env lines).
+```
+<!-- alkahest project -->
+Alkahest project: `<slug>` — pass it as `project` to the alkahest MCP tools. (Written by `alkahest link`; run it again to change the project.)
+<!-- /alkahest project -->
+```
+
+It goes just above the first `<!-- alkahest <id> preset` block (presets own their blocks, merged
+by `preset update`), else at the end of the file; a re-link rewrites only this block.
+
+**MCP registration is per machine, not per repo.** `alkahest setup` registers the hosted server
+at Claude Code's **user** scope (`claude mcp add -s user --transport http alkahest
+https://www.alkahest.app/api/mcp`, `core/mcpRegistration.ts`); Claude Code runs the OAuth sign-in
+on first use (or `/mcp`) — `setup` can only point at it. An existing registration of the old local
+server (`alkahest mcp`) is replaced; an `alkahest` entry set up any other way is left alone. Once per
+machine, the first command after updating does the same replacement (`migrateMcpRegistrationOnce`,
+a `preAction` hook in `cli.ts`; marker `~/.alkahest/mcp-registration.json`, notice on stderr).
+`setup` / `link` also offer to delete a repo `.mcp.json` `alkahest` entry — it ran the local
+server. Don't steer docs or hints back to a per-repo `.mcp.json` or to `ALKAHEST_TOKEN` /
+`ALKAHEST_PROJECT` in an MCP config — that only ever applied to the local server.
 
 ## Build & checks
 
@@ -132,23 +141,9 @@ the hosted viewer renders — not to internal refactors:
    additive schema changes so it rarely moves. (There is no `LATEST` constant — "a newer
    version exists" is detected client-side from the npm registry, so cutting the release in
    step 2 — which publishes to npm — is all the nudge needs.)
-4. **Did the release touch `src/mcp/server.ts` (or anything it pulls in)?** The hosted
-   remote connector serves the version pinned in the **alkahest** repo's `package.json` —
-   bump `@cr8rcho/alkahest` there, build, and push (Vercel deploys). Until then the
-   connector keeps the previous toolset/behavior; local stdio users get the new one via
-   `alkahest update` as usual. (Hosted ADR-095 — see "Touching the MCP server?" above.)
-
-The release workflow also attaches **`alkahest.mcpb`** (the Claude Desktop one-click
-bundle, `mcpb/` + `scripts/build-mcpb.mjs`) to every GitHub release. It is a thin
-stdio↔HTTP bridge onto the hosted connector and carries **no tool logic** — tool changes
-reach installed bundles through step 4's dep bump, with no bundle re-release. Only a
-change to `mcpb/` itself (bridge, manifest, token form) alters the asset; already-installed
-users then need a one-time reinstall (download the new .mcpb, double-click) — there is no
-auto-update channel for bundles.
 
 How users find out they're behind (all probe the npm registry, fail-soft):
 - ambient one-line stderr notice after `scan` / `publish` (cached ~24h; opt out with
   `ALKAHEST_NO_UPDATE_NOTIFIER`),
-- the MCP `check_version` tool (and the `publish` tool's result) — for agent-driven users,
 - `alkahest update` / `alkahest update --check` on demand.
 Shared logic: `src/core/version.ts`.

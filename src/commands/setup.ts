@@ -4,9 +4,10 @@ import { createInterface } from "node:readline/promises";
 import { loadCredentials } from "../core/credentials.js";
 import type { ProjectInfo } from "../core/listProjects.js";
 import {
-  linkRoot, matchProject, onPath, readMcpJson, registerUserMcp, removeMcpEnv, shadowedMcpEnv,
-  userMcpState, writeLink,
+  linkRoot, matchProject, readMcpJson, removeMcpEnv, removeMcpServer, shadowedMcpEnv, writeClaudeProjectLine,
+  writeLink,
 } from "../core/link.js";
+import { mcpRegistration, REMOTE_MCP_ADD, REMOTE_MCP_URL, registerRemoteMcp, replaceLocalMcp } from "../core/mcpRegistration.js";
 import { localSlug } from "../core/project.js";
 import { authStatus } from "../core/status.js";
 import { signInWithBrowser } from "./login.js";
@@ -14,9 +15,12 @@ import { signInWithBrowser } from "./login.js";
 /**
  * `alkahest setup [project]` — make this folder ready for an agent, in one idempotent run:
  *   1. signed in?           (if not, the browser sign-in runs right here — same as `alkahest login`)
- *   2. bind the folder       (.alkahest/project.json — same file publish writes)
- *   3. register the MCP server at Claude Code's USER scope, once per machine
- *   4. drop .mcp.json env lines the first two made dead (ALKAHEST_TOKEN / ALKAHEST_PROJECT)
+ *   2. bind the folder       (.alkahest/project.json — same file publish writes — and the project line
+ *                             in the repo's CLAUDE.md, which is how agents on the remote MCP server know
+ *                             the project; hosted ADR-140)
+ *   3. register the remote MCP server (alkahest.app/api/mcp) at Claude Code's USER scope, once per
+ *      machine — replacing the old local `alkahest mcp` registration when that is what's there
+ *   4. tidy .mcp.json: its `alkahest` entry ran the local server, its env lines are dead
  *
  * `alkahest link [project]` is steps 1, 2 and 4 — rebinding a folder on a machine that is
  * already set up. Both are written to be run BY an agent from a pasted prompt (the web's
@@ -154,57 +158,56 @@ export async function setup(input: string | undefined, options: SetupOptions = {
   const link = writeLink(root, project.slug);
   console.log(`✓ this folder → ${project.slug}${link.changed ? "" : " (already linked)"}`);
   console.log(`  ${tilde(root)}/.alkahest/project.json`);
+  const claude = writeClaudeProjectLine(root, project.slug);
+  if (claude.action !== "unchanged") {
+    console.log(`✓ CLAUDE.md ${claude.action === "created" ? "created with" : claude.action === "added" ? "now names" : "updated to"} the project — agents pass it as \`project\``);
+  }
   if (project.capability === "viewer") {
     console.log("  Note: you're a viewer on this project — your agent can read it but not write issues or notes.");
   }
 
-  // 3. MCP server, once per machine.
+  // 3. The remote MCP server, once per machine (hosted ADR-140 — there is no local server anymore).
   let restart = false;
-  let state: ReturnType<typeof userMcpState> | undefined;
   if (mode === "setup" && options.mcp !== false) {
-    state = userMcpState();
-    if (state === "registered") {
-      console.log('✓ MCP server "alkahest" already registered (Claude Code, user scope)');
+    const state = mcpRegistration();
+    if (state === "remote") {
+      console.log(`✓ MCP server "alkahest" already registered (Claude Code, user scope → ${REMOTE_MCP_URL})`);
     } else if (state === "no_claude") {
-      console.log("· Claude Code not found — register the server in your client yourself:");
-      console.log('    command "alkahest", args ["mcp"]  (no env needed — it reads your login and this folder)');
-    } else if (!onPath("alkahest")) {
-      console.log("· skipped MCP registration — the `alkahest` command isn't on PATH (running via npx?)");
-      console.log("    npm install -g @cr8rcho/alkahest   then run this command again");
+      console.log("· Claude Code not found — add the alkahest server in your agent yourself:");
+      console.log(`    ${REMOTE_MCP_URL}   (it signs in with your Alkahest account)`);
+    } else if (state === "other") {
+      console.log(`· Claude Code has an "alkahest" server set up some other way — left as it is. The alkahest server is ${REMOTE_MCP_URL}`);
     } else {
-      const r = registerUserMcp();
+      const r = state === "local" ? replaceLocalMcp() : registerRemoteMcp();
       if (r.ok) {
-        console.log('✓ registered MCP server "alkahest" (Claude Code, user scope)');
+        console.log(state === "local"
+          ? `✓ switched MCP server "alkahest" from the local \`alkahest mcp\` to ${REMOTE_MCP_URL} (Claude Code, user scope)`
+          : `✓ registered MCP server "alkahest" → ${REMOTE_MCP_URL} (Claude Code, user scope)`);
         restart = true;
       } else {
-        console.log(`✗ could not register the MCP server: ${r.message || "claude mcp add failed"}`);
-        console.log("    claude mcp add -s user alkahest -- alkahest mcp");
+        console.log(`✗ could not register the MCP server: ${r.message || "claude mcp failed"}`);
+        console.log(`    ${REMOTE_MCP_ADD}`);
         process.exitCode = 1;
       }
     }
   }
 
-  // 4. .mcp.json lines that now do nothing.
-  const dead = shadowedMcpEnv(root);
-  if (dead.length) {
-    const ok = await confirm(`  .mcp.json sets ${dead.join(" and ")}, which ${dead.length > 1 ? "are" : "is"} no longer used. Remove?`, options.yes, false);
-    if (ok) {
-      const removed = removeMcpEnv(root, dead);
-      console.log(`✓ removed ${removed.join(", ")} from .mcp.json`);
+  // 4. .mcp.json: an `alkahest` entry there ran the local server (`alkahest mcp`), which is gone.
+  if (readMcpJson(root)) {
+    const ok = await confirm("  This repo's .mcp.json registers the old local alkahest server, which no longer runs. Remove that entry?", options.yes, false);
+    if (ok && removeMcpServer(root)) {
+      console.log('✓ removed the "alkahest" entry from .mcp.json');
     } else {
-      console.log(`· .mcp.json still sets ${dead.join(", ")} (unused — your login and this folder's link win). --yes removes ${dead.length > 1 ? "them" : "it"}.`);
-    }
-  }
-  if (mode === "setup" && readMcpJson(root) && options.mcp !== false) {
-    // Both scopes register the same command; the project entry is now just redundant (and keeps
-    // Claude Code's per-repo approval prompt alive). Said whether registered now or before.
-    if (state === "registered" || restart) {
-      console.log('· this repo\'s .mcp.json also registers "alkahest" — you can delete that entry; the user-scope one covers every repo.');
+      const dead = shadowedMcpEnv(root);
+      if (dead.length && (await confirm(`  Remove just its ${dead.join(" and ")} line${dead.length > 1 ? "s" : ""}?`, options.yes, false))) {
+        console.log(`✓ removed ${removeMcpEnv(root, dead).join(", ")} from .mcp.json`);
+      }
+      console.log('· .mcp.json still registers "alkahest" as the local server — delete that entry; the user-scope remote server covers every repo. --yes removes it.');
     }
   }
 
   console.log("");
-  if (restart) console.log("! Restart your Claude Code session to load the alkahest tools.");
+  if (restart) console.log("! Restart your Claude Code session; it asks you to sign in to Alkahest the first time it uses the tools (or run /mcp).");
   const name = project.name || project.slug;
   console.log(`Ready. Your agent now works on ${name} from this folder.`);
   if (!loadCredentials().token && process.env.ALKAHEST_TOKEN) {

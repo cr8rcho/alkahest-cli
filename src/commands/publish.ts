@@ -77,7 +77,7 @@ export async function publish(path: string, options: PublishOptions): Promise<vo
       console.error(`[alkahest] ✗ ${res.message}`);
     } else if (res.code === "ambiguous_map") {
       console.error(`[alkahest] ✗ ${res.message}`);
-      console.error("  See them with 'alkahest maps list', or publish to a new one with 'alkahest publish --map <slug>'.");
+      console.error("  See them on the project's Maps page at alkahest.app, or publish to a new one with 'alkahest publish --map <slug>'.");
     } else if (res.code === "ambiguous_project") {
       console.error(`[alkahest] ✗ ${res.message}`);
       for (const c of res.candidates ?? []) {
@@ -85,7 +85,7 @@ export async function publish(path: string, options: PublishOptions): Promise<vo
         const where = c.workspace ? `  (${c.workspace})` : "";
         console.error(`    ${c.slug}${named}${where}`);
       }
-      console.error("  e.g. 'alkahest publish --slug <slug>', or 'alkahest projects' to see them all.");
+      console.error("  e.g. 'alkahest publish --slug <slug>', or 'alkahest link' to see them all.");
     } else {
       console.error(`[alkahest] publish failed: ${res.message}`);
     }

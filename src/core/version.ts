@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
  * Single source of truth for "is a newer alkahest out?" — the npm registry's `latest`
  * dist-tag for this package. npm is what `alkahest update` actually installs from, so it is
  * the honest signal (a GitHub release whose npm publish failed must not count as "newer").
- * Used by `alkahest update`, the ambient post-command notice, and the MCP check_version tool,
+ * Used by `alkahest update` and the ambient post-command notice,
  * so every surface reports the same thing. All checks fail soft (offline / proxy / timeout →
  * behind:false, reachable:false), and the ambient path is cached so we hit the registry at
  * most once per TTL per machine.
@@ -80,7 +80,7 @@ function status(probe: LatestProbe): UpdateStatus {
   return { current: pkg.version, latest, behind: !!latest && cmpVersion(pkg.version, latest) < 0, reachable: probe.reachable };
 }
 
-/** Fresh network check — for explicit commands (`alkahest update`, check_version). */
+/** Fresh network check — for explicit commands (`alkahest update`). */
 export async function checkForUpdate(): Promise<UpdateStatus> {
   return status(await fetchLatestVersion());
 }

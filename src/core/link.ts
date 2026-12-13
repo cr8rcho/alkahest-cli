@@ -12,9 +12,9 @@ import { findProjectRoot, localMapSlug, localSlug } from "./project.js";
  * writer of (`.alkahest/project.json`). Backs `alkahest link` / `alkahest setup`.
  *
  * Why it exists: a repo with no code map (or one not published yet) had no way to remember its
- * project, so people copied `.mcp.json` between repos and hand-edited `ALKAHEST_PROJECT` into its
- * env. With the binding in the checkout, one user-scope MCP registration (`claude mcp add -s user`)
- * serves every repo: the server resolves the project from its cwd (`resolveProject`).
+ * project. The binding serves the CLI (`publish`, `notes import`, `preset install`), and since the
+ * MCP server moved to alkahest.app (hosted ADR-140) it also tells agents which project the repo is:
+ * `link` writes the slug into a small block of the repo's CLAUDE.md (`writeClaudeProjectLine`).
  *
  * Like the other core modules this never writes to stdout/stderr.
  */
@@ -173,30 +173,66 @@ export function onPath(cmd: string): boolean {
   return false;
 }
 
-export type UserMcpState =
-  /** `alkahest` is registered at Claude Code's user scope. */
-  | "registered"
-  /** Claude Code is installed, no user-scope `alkahest`. */
-  | "absent"
-  /** No `claude` on PATH. */
-  | "no_claude";
-
 /**
- * Ask Claude Code itself. Run from the temp dir so a project-scope `.mcp.json` in the caller's
- * folder can't answer for the user scope — that one only covers this repo, not the next.
+ * Drop the repo's `.mcp.json` `alkahest` entry — it ran the local stdio server (`alkahest mcp`),
+ * which no longer exists; agents reach the remote server from their user-scope registration.
+ * The rest of the file is left as it was. Returns whether it removed anything.
  */
-export function userMcpState(): UserMcpState {
-  if (!onPath("claude")) return "no_claude";
-  const res = spawnSync("claude", ["mcp", "get", "alkahest"], { cwd: tmpdir(), encoding: "utf8", timeout: 20_000 });
-  const out = `${res.stdout ?? ""}${res.stderr ?? ""}`;
-  return /Scope:\s*User/i.test(out) ? "registered" : "absent";
+export function removeMcpServer(root: string): boolean {
+  const file = join(root, ".mcp.json");
+  let json: any;
+  try { json = JSON.parse(readFileSync(file, "utf8")); } catch { return false; }
+  if (!json?.mcpServers?.alkahest) return false;
+  delete json.mcpServers.alkahest;
+  writeFileSync(file, JSON.stringify(json, null, 2) + "\n");
+  return true;
 }
 
-/** `claude mcp add -s user alkahest -- alkahest mcp` — no token, no project: both resolve per folder. */
-export function registerUserMcp(): { ok: boolean; message: string } {
-  const res = spawnSync("claude", ["mcp", "add", "-s", "user", "alkahest", "--", "alkahest", "mcp"], {
-    cwd: tmpdir(), encoding: "utf8", timeout: 20_000,
-  });
-  const message = `${res.stdout ?? ""}${res.stderr ?? ""}`.trim();
-  return { ok: res.status === 0, message };
+// ── The repo's CLAUDE.md project line (hosted ADR-140 §2-11) ───────────────────────────────────────
+
+const PROJECT_OPEN = "<!-- alkahest project -->";
+const PROJECT_CLOSE = "<!-- /alkahest project -->";
+
+export function projectBlock(slug: string): string {
+  return [
+    PROJECT_OPEN,
+    `Alkahest project: \`${slug}\` — pass it as \`project\` to the alkahest MCP tools. (Written by \`alkahest link\`; run it again to change the project.)`,
+    PROJECT_CLOSE,
+  ].join("\n");
+}
+
+export interface ClaudeLineResult {
+  file: string;
+  action: "created" | "added" | "updated" | "unchanged";
+}
+
+/**
+ * Put the project's slug in the repo's CLAUDE.md, where an agent reads it before calling the remote
+ * MCP tools (they take `project` explicitly — the server has no folder). One small block of its own,
+ * so a re-link rewrites only that block: it goes just above the first alkahest preset block when
+ * there is one (presets keep their own blocks, merged by `preset update`), else at the end of the
+ * file; CLAUDE.md is created when missing.
+ */
+export function writeClaudeProjectLine(root: string, slug: string): ClaudeLineResult {
+  const file = join(root, "CLAUDE.md");
+  const block = projectBlock(slug);
+  if (!existsSync(file)) {
+    writeFileSync(file, block + "\n");
+    return { file, action: "created" };
+  }
+  const text = readFileSync(file, "utf8");
+  const open = text.indexOf(PROJECT_OPEN);
+  const close = open >= 0 ? text.indexOf(PROJECT_CLOSE, open) : -1;
+  if (open >= 0 && close >= 0) {
+    const current = text.slice(open, close + PROJECT_CLOSE.length);
+    if (current === block) return { file, action: "unchanged" };
+    writeFileSync(file, text.slice(0, open) + block + text.slice(close + PROJECT_CLOSE.length));
+    return { file, action: "updated" };
+  }
+  const preset = text.search(/^<!-- alkahest \S+ preset/m);
+  const next = preset >= 0
+    ? text.slice(0, preset) + block + "\n\n" + text.slice(preset)
+    : text.replace(/\s*$/, "") + (text.trim() ? "\n\n" : "") + block + "\n";
+  writeFileSync(file, next);
+  return { file, action: "added" };
 }
