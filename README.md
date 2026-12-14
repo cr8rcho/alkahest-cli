@@ -172,7 +172,9 @@ Alkahest project: `my-project-a1b2c3` — pass it as `project` to the alkahest M
 
 It goes just above the first alkahest preset block, else at the end of the file (`CLAUDE.md` is created if missing); running `link` again rewrites only that block. Outside a linked repo — a personal wiki, an issue backlog, a project that isn't code — just name the project; the `list_projects` tool lists the slugs. Notes, issues and maps never need the project to have been published.
 
-**Other agents** (claude.ai, Claude Desktop, Codex, Cursor, …) — add `https://www.alkahest.app/api/mcp` as a remote (Streamable HTTP) MCP server or custom connector, and sign in when it asks. A client that can't do OAuth can send a token instead — create one at **[alkahest.app/home/tokens](https://www.alkahest.app/home/tokens)** (the config keys vary by client):
+**Claude** (web, desktop, mobile) — connect Alkahest from [Claude's connector directory](https://claude.ai/directory/alkahest).
+
+**Other agents** (Codex, Cursor, …) — add `https://www.alkahest.app/api/mcp` as a remote (Streamable HTTP) MCP server, and sign in when it asks. A client that can't do OAuth can send a token instead — create one at **[alkahest.app/home/tokens](https://www.alkahest.app/home/tokens)** (the config keys vary by client):
 
 ```json
 {

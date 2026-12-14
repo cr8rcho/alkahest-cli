@@ -170,7 +170,9 @@ Alkahest project: `my-project-a1b2c3` — pass it as `project` to the alkahest M
 
 첫 alkahest 프리셋 블록 바로 위에, 없으면 파일 끝에 들어갑니다(`CLAUDE.md` 가 없으면 만듦). `link` 를 다시 실행하면 이 블록만 바뀝니다. 연결된 리포 밖 — 개인 위키, 이슈 백로그, 코드가 아닌 프로젝트 — 에서는 프로젝트를 지목하면 됩니다. `list_projects` 도구가 slug 목록을 줍니다. 노트·이슈·맵은 프로젝트가 발행된 적이 없어도 됩니다.
 
-**다른 에이전트**(claude.ai, Claude Desktop, Codex, Cursor, …) — `https://www.alkahest.app/api/mcp` 를 원격(Streamable HTTP) MCP 서버 또는 커스텀 커넥터로 추가하고, 요청하면 로그인하세요. OAuth를 못 하는 클라이언트는 토큰을 대신 보낼 수 있습니다 — **[alkahest.app/home/tokens](https://www.alkahest.app/home/tokens)** 에서 만드세요(설정 키 이름은 클라이언트마다 다름):
+**Claude**(웹·데스크톱·모바일) — [Claude 커넥터 디렉터리](https://claude.ai/directory/alkahest)에서 Alkahest를 연결하세요.
+
+**다른 에이전트**(Codex, Cursor, …) — `https://www.alkahest.app/api/mcp` 를 원격(Streamable HTTP) MCP 서버로 추가하고, 요청하면 로그인하세요. OAuth를 못 하는 클라이언트는 토큰을 대신 보낼 수 있습니다 — **[alkahest.app/home/tokens](https://www.alkahest.app/home/tokens)** 에서 만드세요(설정 키 이름은 클라이언트마다 다름):
 
 ```json
 {
