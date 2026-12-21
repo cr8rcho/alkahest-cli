@@ -23,11 +23,14 @@ decision — mention it, don't pile more on top without asking.
 
 ## Checks
 
-Read the map with `notes` (excerpts; `full_bodies` only when the wiki is small), then:
+Read the map with `notes` and `edges: true` (excerpts; `full_bodies` only when the wiki is
+small) — one listing, paged with `next_cursor`, gives every page and the `[[…]]` connections
+between them. Work from that listing; open a page with `get_note` only when a check needs its
+whole body or its backlinks from other maps, not one call per page. Then:
 
 | Check | What to look for | Mechanical fix |
 |---|---|---|
-| **Orphans** | pages with no `[[…]]` backlinks and none outgoing (`get_note` shows both) | connect: add a `## Related` reference from the closest hub page, or into the orphan |
+| **Orphans** | pages that appear in no edge of the listing; `get_note` only those candidates — its backlinks also count links from other maps, so a candidate with any is not an orphan | connect: add a `## Related` reference from the closest hub page, or into the orphan |
 | **Duplicates** | two pages on one topic (`notes q=` around suspicious titles) | merge into the better page, then trash the other |
 | **Empty / stub pages** | title only, or a body under a couple of lines with no references | fill from the source pages, or trash |
 | **Contradictions** | pages that disagree; a source page newer than the claim it contradicts | **write the difference into the page**, prefer the newer claim — never delete the older claim |

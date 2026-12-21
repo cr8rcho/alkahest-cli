@@ -20,6 +20,10 @@
       {
         "sha": "b5f313af919c6236",
         "since": "0.1.88"
+      },
+      {
+        "sha": "72852b11eee7eacc",
+        "since": "0.1.123"
       }
     ],
     "skills/wiki-answer.md": [

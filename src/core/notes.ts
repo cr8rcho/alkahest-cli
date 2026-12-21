@@ -23,6 +23,8 @@ export interface Note {
   body?: string | null;
   /** Present (true) when an 'excerpt' listing truncated this body — get the note for the rest. */
   body_more?: boolean;
+  /** With bodies:'hash' (cloud ADR-142): hex sha256 of the UTF-8 body, in place of the body. */
+  body_sha256?: string | null;
   /** Tree-sidebar path like 'raw/articles' (cloud ADR-035); null = unfiled. */
   folder?: string | null;
   /** Notebook properties (cloud ADR-044) — flat values; reserved keys: `tags`, `source_path`
@@ -250,9 +252,10 @@ export interface PullNotesParams {
   /** Filter notes by title/slug/body substring. */
   q?: string;
   /** List payload size (server-side, cloud ADR-033 scale follow-up): omit → full bodies;
-   *  'excerpt' → first 240 chars + body_more flag; 'none' → body omitted. Search (`q`)
+   *  'excerpt' → first 240 chars + body_more flag; 'none' → body omitted; 'hash' → body omitted,
+   *  body_sha256 in its place, no edges (cloud ADR-142 — what `notes import` asks for). Search (`q`)
    *  always matches the full body regardless. */
-  bodies?: "excerpt" | "none";
+  bodies?: "excerpt" | "none" | "hash";
 }
 
 export async function pullNotes(path: string, params: PullNotesParams = {}): Promise<NotesPullResult> {
