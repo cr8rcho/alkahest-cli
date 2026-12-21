@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { createNote, mapNote, pullNotes, registerPropDefs, updateNote, type PropDefInput } from "./notes.js";
@@ -28,11 +29,13 @@ import { createNote, mapNote, pullNotes, registerPropDefs, updateNote, type Prop
  * whose filenames follow titles) should write the ORIGINAL repo path into `source_path:`
  * frontmatter so the identity survives the transform.
  *
- * Skips what is already current: the opening pull fetches full bodies, so a file whose body,
- * folder and props (after the server's shallow merge) already match its note — and whose note
- * already sits on the target map — makes no write call at all. Re-running a docs sync over a
- * mostly unchanged tree costs one pull, not two edge-function calls per file. notes-update
- * keeps its own no-op prune as the backstop.
+ * Skips what is already current: the opening pull fetches every note's body HASH (cloud
+ * ADR-142 — sha256 of the UTF-8 body, computed in the database), so a file whose body hashes
+ * the same, and whose folder and props (after the server's shallow merge) already match its
+ * note — and whose note already sits on the target map — makes no write call at all. Re-running
+ * a docs sync over a mostly unchanged tree costs one small pull, not the whole pool's bodies.
+ * A server too old for `bodies=hash` answers 400; the pull then falls back to full bodies and
+ * compares them directly, as before. notes-update keeps its own no-op prune as the backstop.
  *
  * Like notes.ts, everything returns a structured result and never writes to stdout.
  */
@@ -238,6 +241,8 @@ interface KnownNote {
   slug: string;
   title: string;
   body?: string | null;
+  /** The server's sha256 of the body (bodies=hash pull) — stands in when `body` is unknown. */
+  bodySha256?: string | null;
   folder?: string | null;
   props?: Record<string, unknown> | null;
   /** Already a member of the import's target map. */
@@ -268,10 +273,18 @@ function mergedProps(current: Record<string, unknown> | null | undefined, ours: 
   return Object.keys(merged).length ? merged : null;
 }
 
+/** Hex sha256 of the UTF-8 text — the same digest note_body_hashes (cloud 0180) computes. */
+const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
+
 /** Would notes-update leave this note as it is? Conservative: anything unknown counts as a change. */
 function isCurrent(note: KnownNote, p: { body: string; folder: string; props: Record<string, unknown>; source: string }): boolean {
-  if (note.body === undefined) return false;
-  if (p.body !== note.body) return false;
+  if (note.body !== undefined) {
+    if (p.body !== note.body) return false;
+  } else if (typeof note.bodySha256 === "string") {
+    if (sha256(p.body) !== note.bodySha256) return false;
+  } else {
+    return false;
+  }
   if (normFolder(p.folder) !== (note.folder ?? null)) return false;
   return stableJson(mergedProps(note.props, { ...p.props, [SOURCE_KEY]: p.source })) === stableJson(note.props ?? null);
 }
@@ -290,8 +303,10 @@ export async function importNotes(path: string, params: NotesImportParams): Prom
   if (!files.length) return { ok: false, code: "no_files", message: `No .md files under ${params.dir}.` };
 
   // Existing pool notes (every readable map), for dedupe-by-title, cross-links into pages that
-  // already live on the hosted wiki, and the skip check — so the bodies come along.
-  const pull = await pullNotes(path, { api: params.api, token: params.token, slug: params.slug }); // no `bodies` → full
+  // already live on the hosted wiki, and the skip check — which only needs each body's hash.
+  const shared0 = { api: params.api, token: params.token, slug: params.slug };
+  let pull = await pullNotes(path, { ...shared0, bodies: "hash" });
+  if (!pull.ok && pull.code === "bad_request") pull = await pullNotes(path, shared0); // server before ADR-142 → full bodies
   if (!pull.ok) return { ok: false, code: pull.code, message: pull.message, maps: pull.mapList };
   // No --map → notes-map/notes-post use the sole note map; with several, membership stays
   // unknown and the server answers ambiguous_map as before.
@@ -304,7 +319,10 @@ export async function importNotes(path: string, params: NotesImportParams): Prom
     for (const n of m.notes) {
       let k = known.get(n.id);
       if (!k) {
-        k = { id: n.id, slug: n.slug, title: n.title, body: n.body, folder: n.folder ?? null, props: n.props ?? null, onTarget: false };
+        k = {
+          id: n.id, slug: n.slug, title: n.title, body: n.body, folder: n.folder ?? null, props: n.props ?? null, onTarget: false,
+          ...(n.body === undefined && n.body_sha256 !== undefined ? { bodySha256: n.body_sha256 } : {}),
+        };
         known.set(n.id, k);
       }
       if (targetMap !== undefined && m.slug === targetMap) k.onTarget = true;
