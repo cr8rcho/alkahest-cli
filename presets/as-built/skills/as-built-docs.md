@@ -62,10 +62,34 @@ code changes touch.
   are documenting. Verify the binding before citing anything from it, or read the schema
   from the code instead.
 
+## When a document goes away
+
+Deleting a file from `docs/` does not remove its note by itself. After the deletion is **merged to
+the main branch**, run the sync with `--prune`: it sends the notes of deleted documents to the
+project Trash (restorable for 30 days). Moving or retitling a document needs nothing special as
+long as a sync runs between the two; do both at once and the document gets a new note, and
+`--prune` retires the old one. Delete a document only when what it describes is gone — an ADR is never
+deleted, it is superseded.
+
+Every sync also lists **notes to check by hand**. `--prune` never touches those. Handle them like this:
+
+1. Find out why each one is there — open the note, and look its document up in git.
+   - *neither in this checkout nor on the main branch*: search the other branches and open pull
+     requests first. If the document is on one, leave the note alone. If no branch ever had it, it
+     was probably mirrored from another repo.
+   - *another note is the one kept current*: compare the two. The one named as kept current is the
+     one the sync updates; the other is a stale copy.
+   - *no source document*: written by hand, or left from an old import. A hand-written note is the
+     user's — leave it alone.
+2. Show the user the notes you would remove, each with its reason, and **wait for their yes**.
+3. Send only the approved ones to the Trash: MCP `update_note` with `delete: true` and a one-line
+   `reason`. Mention that they can be restored for 30 days.
+
 ## After every code change (checklist)
 
 - [ ] Does the affected document still describe current behavior?
 - [ ] Are its code citations (paths, names, constants) still valid?
 - [ ] Known Limitations updated — fixed ones removed, new ones added?
 - [ ] Cross-references from documents in other layers updated?
-- [ ] `docs/README.md` index still accurate (add a row when adding a document)?
+- [ ] `docs/README.md` index still accurate (add a row when adding a document, drop it when deleting one)?
+- [ ] Deleted a document? Run the sync with `--prune` once the deletion is on the main branch.

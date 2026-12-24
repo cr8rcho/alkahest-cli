@@ -20,15 +20,23 @@
 //
 // Re-running is safe: import is idempotent by source_path, then title.
 //
+// A deleted document's note stays on the map until a run with --prune. Every run lists the notes
+// that no longer have a document; --prune sends to the Trash (restorable for 30 days) only those
+// whose document the MAIN branch's history deleted. A file that is merely missing here may belong
+// to another branch, so it is listed for a person to check and never trashed. Deleting a document
+// on a branch therefore takes effect on the first --prune after that branch is merged.
+//
 // Not signed in (a fresh machine, an expired or revoked token)? The sync signs in itself:
 // `alkahest login` opens the browser and waits, and the import goes on once the person approves.
 // When the sign-in does not finish (denied, expired, no browser, or CI), it exits 2 with a line
 // that tells the agent what to do — never the three-attempt retry meant for transient failures.
 //
-// Usage: node scripts/sync-docs-maps.mjs [--stage-only | --dry-run]
+// Usage: node scripts/sync-docs-maps.mjs [--stage-only | --dry-run] [--prune]
 //   --stage-only  write the staged files and stop (the dir is kept and printed)
 //   --dry-run     stage, then ask the importer for its plan without writing anything
-// Exit: 0 synced · 1 import failed after retries · 2 not signed in
+//   --prune       also send the notes of deleted documents to the Trash
+// Exit: 0 synced · 1 import failed after retries · 2 not signed in · 3 synced, but --prune could
+//       not do its part (the reason is printed)
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -44,6 +52,7 @@ const DOCS = join(ROOT, config.docsDir ?? "docs");
 const PROJECT = config.project ?? process.env.ALKAHEST_PROJECT;
 const STAGE_ONLY = process.argv.includes("--stage-only");
 const DRY_RUN = process.argv.includes("--dry-run");
+const PRUNE = process.argv.includes("--prune");
 const LINKS = config.links ?? "set";
 const SETS = config.sets ?? [
   { map: "adr", kind: "adr", dirs: ["decisions"], match: /^\d{3}-.*\.md$/, folders: false },
@@ -193,6 +202,55 @@ if (SIGN_IN_STATES.has(state)) {
   console.log("");
 }
 
+// ---- deleted documents -----------------------------------------------------------------
+// What git knows about the documents: `present` = in this checkout or on the main branch,
+// `deleted` = removed by the main branch's history and not back since. Paths are relative to ROOT,
+// like source_path. Without that history nothing counts as deleted — the notes are only listed.
+function documentSources() {
+  const git = (...args) => {
+    const run = spawnSync("git", ["-C", ROOT, ...args], {
+      encoding: "utf8", maxBuffer: 256 << 20, timeout: 60_000, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    });
+    return run.status === 0 ? run.stdout : null;
+  };
+  const paths = (out) => (out ?? "").split("\0").map((p) => p.replace(/^\n+/, "")).filter((p) => p.endsWith(".md"));
+  const here = docs.map((d) => posix(relative(ROOT, join(DOCS, d.rel))));
+  const none = (why, present = here) => ({ present, deleted: [], why });
+
+  if (git("rev-parse", "--git-dir") === null) return none("this folder is not a git repository");
+  const main = [git("symbolic-ref", "--short", "refs/remotes/origin/HEAD")?.trim(), "origin/main", "origin/master"]
+    .find((ref) => ref && git("rev-parse", "--verify", "--quiet", `${ref}^{commit}`) !== null);
+  if (!main) return none("there is no origin main branch to check deletions against");
+  // Trashing goes by the main branch as it is now, not as of the last fetch: a document may be back.
+  const fetched = !PRUNE || git("fetch", "--quiet", "origin", main.replace(/^origin\//, "")) !== null;
+  const tree = git("ls-tree", "-r", "-z", "--name-only", main);
+  if (tree === null) return none(`could not read ${main}`);
+  const present = [...new Set([...here, ...paths(tree)])];
+  if (!fetched) return none(`could not fetch ${main}`, present);
+  if (git("rev-parse", "--is-shallow-repository")?.trim() !== "false") {
+    return none("this is a shallow clone, so git can't tell which documents were deleted", present);
+  }
+  const log = git("log", main, "--diff-filter=D", "--no-renames", "--relative", "--format=", "--name-only", "-z", "--", "*.md");
+  if (log === null) return none(`could not read the history of ${main}`, present);
+  const known = new Set(present);
+  const deleted = [...new Set(paths(log))].filter((p) => !known.has(p) && !existsSync(join(ROOT, p)));
+  return { present, deleted, why: null };
+}
+
+// An importer from before 0.1.124 doesn't know --sources; it syncs as it always did.
+let sourcesArgs = [];
+let pruneProblem = null;
+const help = spawnSync("alkahest", ["notes", "import", "--help"], { encoding: "utf8" });
+if (help.status === 0 && help.stdout.includes("--sources")) {
+  const { present, deleted, why } = documentSources();
+  const file = join(OUT, "document-sources.json"); // beside the map folders, so never imported
+  writeFileSync(file, JSON.stringify({ present, deleted }));
+  sourcesArgs = ["--sources", file, ...(PRUNE ? ["--prune"] : [])];
+  if (PRUNE && why) pruneProblem = `${why} — nothing was trashed`;
+} else if (PRUNE) {
+  pruneProblem = "this alkahest is too old for --prune — run `alkahest update`";
+}
+
 // ---- import ------------------------------------------------------------------------
 const scope = ["--path", ROOT, ...(PROJECT ? ["--slug", PROJECT] : [])];
 if (PROJECT) console.log(`project: ${PROJECT}`);
@@ -218,11 +276,13 @@ for (const m of maps) {
   let ok = false;
   for (let attempt = 1; attempt <= ATTEMPTS && !ok; attempt++) {
     console.log(`\n== notes import ${m} → map ${m}${DRY_RUN ? " (dry run)" : ""}${attempt > 1 ? ` (retry ${attempt - 1})` : ""} ==`);
-    const run = spawnSync("alkahest", ["notes", "import", join(OUT, m), "--map", m, ...scope, ...(DRY_RUN ? ["--dry-run"] : [])], {
+    const run = spawnSync("alkahest", ["notes", "import", join(OUT, m), "--map", m, ...scope, ...sourcesArgs, ...(DRY_RUN ? ["--dry-run"] : [])], {
       stdio: "inherit",
     });
     if (run.error) console.error(`[sync] could not run alkahest: ${run.error.message}`);
-    ok = !run.error && run.status === 0;
+    // 3 = every file landed, only the Trash step fell short: retrying the import changes nothing.
+    ok = !run.error && (run.status === 0 || run.status === 3);
+    if (run.status === 3) pruneProblem ??= "some notes could not be sent to the Trash (see above)";
     // A token revoked mid-run fails every file the same way; retrying can't fix that.
     if (!ok && !run.error && SIGN_IN_STATES.has(authState())) stopForSignIn("the token stopped working during the import");
     if (!ok && attempt < ATTEMPTS) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 5000);
@@ -240,3 +300,7 @@ if (failed.length) {
 // --stage-only (that's what it's for) and on failure (above).
 rmSync(OUT, { recursive: true, force: true });
 console.log(DRY_RUN ? "\n[sync] dry run done — nothing written." : `\n[sync] ${maps.join(" + ")} up to date.`);
+if (pruneProblem) {
+  console.error(`[sync] --prune: ${pruneProblem}.`);
+  process.exit(3);
+}

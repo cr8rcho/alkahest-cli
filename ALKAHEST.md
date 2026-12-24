@@ -121,7 +121,7 @@ alkahest scan --full      # 기준선 무시하고 전체 재스캔
 alkahest publish          # 지도를 호스팅 뷰어에 업로드 → 공유 링크 (지도를 보는 유일한 경로)
 alkahest login / logout / status   # 로그인 토큰(~/.alkahest) 저장·삭제·확인
 alkahest link / setup     # 폴더 ↔ 프로젝트 연결(.alkahest/project.json + CLAUDE.md 프로젝트 블록); setup은 호스팅 MCP 서버를 Claude Code에 등록 (§7)
-alkahest notes import <dir>        # 로컬 md 폴더 → 노트 (멱등)
+alkahest notes import <dir>        # 로컬 md 폴더 → 노트 (멱등; --sources/--prune = 삭제된 문서의 노트 정리)
 alkahest preset list|install|update  # 프리셋(계정 스킬 + 리포 파일)
 alkahest update           # CLI 업데이트 (--check)
 ```
