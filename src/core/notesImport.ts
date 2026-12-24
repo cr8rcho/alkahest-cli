@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, extname, join, relative, sep } from "node:path";
 import { createNote, mapNote, pullNotes, registerPropDefs, updateNote, type PropDefInput } from "./notes.js";
+import { findLeftovers, trashReason, type Leftover, type SourcesFile } from "./notesLeftovers.js";
 
 /**
  * Obsidian-vault importer: walk a folder of .md files and mirror it into the hosted note
@@ -36,6 +37,10 @@ import { createNote, mapNote, pullNotes, registerPropDefs, updateNote, type Prop
  * a docs sync over a mostly unchanged tree costs one small pull, not the whole pool's bodies.
  * A server too old for `bodies=hash` answers 400; the pull then falls back to full bodies and
  * compares them directly, as before. notes-update keeps its own no-op prune as the backstop.
+ *
+ * Never removes a note on its own. With `sources` (what the caller's version control knows about
+ * the documents) it also reports the target map's LEFTOVER notes, and with `prune` sends the ones
+ * whose document was deleted to the project Trash — see notesLeftovers.ts.
  *
  * Like notes.ts, everything returns a structured result and never writes to stdout.
  */
@@ -77,6 +82,10 @@ export interface NotesImportParams {
   exclude?: string[];
   /** Plan only — scan, match, resolve links, but write nothing. */
   dryRun?: boolean;
+  /** Which documents exist and which were deleted → report the target map's leftover notes. */
+  sources?: SourcesFile;
+  /** With `sources`: send the notes of deleted documents to the Trash (restorable for 30 days). */
+  prune?: boolean;
 }
 
 export interface NotesImportResult {
@@ -99,6 +108,10 @@ export interface NotesImportResult {
   unresolved?: string[];
   /** Files that failed to write, with the server's message. */
   failures?: { file: string; message: string }[];
+  /** With `sources`: the target map's notes no file claimed (on a dry run too). */
+  leftovers?: Leftover[];
+  /** Notes `prune` could not send to the Trash, with the server's message. */
+  pruneFailures?: { slug: string; message: string }[];
   code?: string;
   message?: string;
   maps?: { slug: string; name: string | null }[];
@@ -300,7 +313,8 @@ export async function importNotes(path: string, params: NotesImportParams): Prom
   }
   const excluded = new Set((params.exclude ?? []).map((e) => e.toLowerCase().replace(/\.md$/, "")));
   files = files.filter((f) => !excluded.has(basename(f, ".md").toLowerCase()));
-  if (!files.length) return { ok: false, code: "no_files", message: `No .md files under ${params.dir}.` };
+  // With `sources`, an empty folder is a real state: the map's last document may just have been deleted.
+  if (!files.length && !params.sources) return { ok: false, code: "no_files", message: `No .md files under ${params.dir}.` };
 
   // Existing pool notes (every readable map), for dedupe-by-title, cross-links into pages that
   // already live on the hosted wiki, and the skip check — which only needs each body's hash.
@@ -364,7 +378,22 @@ export async function importNotes(path: string, params: NotesImportParams): Prom
     };
   });
 
+  /** The target map's leftovers, given which note mirrors which source after this import. */
+  const leftoversAfter = (claimed: Map<string, { source: string; slug: string }>): Leftover[] | undefined =>
+    params.sources && findLeftovers(
+      pulledMaps.filter((m) => m.slug === targetMap).flatMap((m) => m.notes).map((n) => {
+        const src = n.props?.[SOURCE_KEY];
+        return { id: n.id, slug: n.slug, title: n.title, source: typeof src === "string" && src.trim() ? src.trim() : undefined };
+      }),
+      claimed, params.sources,
+    );
+
   if (params.dryRun) {
+    const claimed = new Map<string, { source: string; slug: string }>();
+    for (const p of plans) {
+      const hit = findExisting(p.source, p.title.trim().toLowerCase());
+      if (hit) claimed.set(hit.note.id, { source: p.source, slug: hit.note.slug });
+    }
     const resolvable = new Set(plans.map((p) => p.name.toLowerCase()));
     for (const t of existingByTitle.keys()) resolvable.add(t);
     const wants = new Set(plans.flatMap((p) => p.links.map((t) => t.toLowerCase())));
@@ -378,12 +407,14 @@ export async function importNotes(path: string, params: NotesImportParams): Prom
       linked: plans.reduce((n, p) => n + p.links.filter((t) => resolvable.has(t.toLowerCase())).length, 0),
       withProps: plans.filter((p) => Object.keys(p.props).length > 0).length,
       unresolved,
+      leftovers: leftoversAfter(claimed),
     };
   }
 
   // Write pass 1 — the notes. Every write stamps the source_path prop (shallow-merged), so a
   // pre-source pool upgrades itself: the first re-import matches by title and stamps identity.
   const failures: { file: string; message: string }[] = [];
+  const claimed = new Map<string, { source: string; slug: string }>();
   let created = 0, updated = 0, unchanged = 0, renamed = 0;
   for (const p of plans) {
     const shared = { api: params.api, token: params.token, slug: params.slug };
@@ -391,6 +422,7 @@ export async function importNotes(path: string, params: NotesImportParams): Prom
     const hit = findExisting(p.source, p.title.trim().toLowerCase());
     if (hit) {
       const note = hit.note;
+      claimed.set(note.id, { source: p.source, slug: note.slug }); // even if the write below fails
       const retitle = hit.matched_by === "source" && note.title.trim().toLowerCase() !== p.title.trim().toLowerCase();
       const write = retitle || !isCurrent(note, p);
       if (write) {
@@ -425,6 +457,7 @@ export async function importNotes(path: string, params: NotesImportParams): Prom
       };
       existingByTitle.set(p.title.trim().toLowerCase(), note);
       existingBySource.set(p.source, note);
+      claimed.set(note.id, { source: p.source, slug: note.slug });
       created++;
     }
   }
@@ -453,10 +486,25 @@ export async function importNotes(path: string, params: NotesImportParams): Prom
     if (reg.ok) { defsAdded = reg.added ?? 0; defsMerged = reg.merged ?? 0; }
   }
 
+  // Leftovers come last, and nothing is trashed after a failed write: a document that moved may not
+  // have its new note yet, and the caller is about to retry.
+  const leftovers = leftoversAfter(claimed);
+  const pruneFailures: { slug: string; message: string }[] = [];
+  if (params.prune && leftovers && !failures.length) {
+    for (const l of leftovers) {
+      if (l.kind !== "deleted") continue;
+      const res = await updateNote(path, {
+        api: params.api, token: params.token, slug: params.slug, note: l.id, delete: true, reason: trashReason(l.source!),
+      });
+      if (res.ok && res.deleted) l.trashed = true;
+      else pruneFailures.push({ slug: l.slug, message: res.message ?? res.code ?? "delete failed" });
+    }
+  }
+
   return {
     ok: true, files: plans, created, updated, unchanged, renamed, linked,
     withProps: plans.filter((p) => Object.keys(p.props).length > 0).length,
     defsAdded, defsMerged,
-    unresolved: [...unresolvedSet], failures,
+    unresolved: [...unresolvedSet], failures, leftovers, pruneFailures,
   };
 }

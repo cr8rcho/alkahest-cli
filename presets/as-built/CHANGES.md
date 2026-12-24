@@ -4,6 +4,18 @@ Why each shipped file changed, newest first. `alkahest preset update` prints the
 than the version an installed copy came from, so whoever merges knows what the change is for.
 One `## <version>` per release that touched the preset; each bullet names its file.
 
+## 0.1.124
+- `sync-docs-maps.mjs`: tells you about notes that no longer have a document. A deleted document
+  used to leave its note on the map without a word. Every run now lists such notes, and the new
+  `--prune` sends the ones whose document the main branch's history deleted to the Trash
+  (restorable for 30 days). Notes it can't be sure about — a document on another branch, a second
+  note for the same document, a note with no source — are only listed. New exit code 3: synced, but
+  `--prune` could not do its part. What gets staged and imported is unchanged.
+- `skills/as-built-docs.md`: new section "When a document goes away": when to run `--prune`, and how
+  to handle the notes listed for checking (find the cause, show the user, trash only what they
+  approve).
+- `CLAUDE-snippet.md`: new rule 5 says the same in short. It goes last so rules a repo added itself stay put.
+
 ## 0.1.116
 - `sync-docs-maps.mjs`: signs in by itself. Before importing it asks `alkahest status --json`;
   when the machine is not signed in or the token is expired or revoked, it runs `alkahest login`

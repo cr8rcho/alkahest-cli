@@ -30,4 +30,9 @@ alkahest MCP `skills` tool before writing docs.
    is asking them to approve this machine and to check the code it shows. If the sync exits 2,
    run `alkahest login` yourself (a rerun resumes the same request), wait for the approval,
    then rerun the sync.
+5. **Deleted a document? Its note stays until you prune.** Once the deletion is merged to the
+   main branch, run `node scripts/sync-docs-maps.mjs --prune`: the notes of deleted documents go to
+   the project Trash (restorable for 30 days). Notes the sync lists as "to check by hand" are never
+   trashed automatically: find out why each one is there, show the user the ones you would remove
+   and why, and trash only what they approve (steps in the `alkahest/as-built-docs` skill).
 <!-- /alkahest as-built preset -->

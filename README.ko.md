@@ -105,7 +105,7 @@ alkahest setup [proj]  # 이 폴더를 에이전트용으로 준비: 로그인 �
 alkahest link [proj]   # publish 없이 이 폴더를 프로젝트에 연결 (.alkahest/project.json + CLAUDE.md 의 프로젝트 블록) — slug 또는 이름, 인자 없으면 선택
 alkahest logout        # 저장된 토큰 삭제 (브라우저 로그인 토큰은 서버에서도 revoke; 붙여넣은 토큰은 살아 있음 — 웹에서 revoke)
 alkahest publish       # 지도를 hosted 뷰어에 업로드 → 공유 링크
-alkahest notes import <dir>     # Obsidian식 .md 폴더 가져오기: 파일 하나당 노트 하나 (--map, --exclude, --dry-run; 다시 실행하면 갱신 — source_path 속성, 다음은 제목으로 멱등이라 제목을 바꾼 문서도 제자리 갱신; 이미 최신인 파일은 쓰기 호출 없음)
+alkahest notes import <dir>     # Obsidian식 .md 폴더 가져오기: 파일 하나당 노트 하나 (--map, --exclude, --dry-run; 다시 실행하면 갱신 — source_path 속성, 다음은 제목으로 멱등이라 제목을 바꾼 문서도 제자리 갱신; 이미 최신인 파일은 쓰기 호출 없음; `--sources` 는 문서가 사라진 노트를 알려주고 `--prune` 은 그중 삭제된 문서의 노트를 휴지통으로 보냄 — as-built sync 스크립트가 둘 다 넘겨줌)
 alkahest preset list            # 설치 가능한 프리셋 목록 — 에이전트가 따르는 묶음 규약 (as-built 문서, llm-wiki)
 alkahest preset install <id>    # 프리셋 설치: 계정 스킬 + 노트 맵, 프리셋에 리포 쪽이 있으면 그것까지 (docs/ 스캐폴드, 참조 sync 스크립트, CLAUDE.md 스니펫; --force, --claude-md, --slug) — 전부 공개 기본 기능 위에서 돌아가므로 건너뛰어도 내 설정이 잃는 것은 없음. `alkahest presets` / `alkahest docs init` 은 별칭
 alkahest preset update [id]     # 설치된 프리셋 스킬 / 참조 스크립트 / CLAUDE.md 스니펫을 현재 버전으로: 손대지 않은 사본은 교체, 고친 사본은 병합 (내 편집 유지; 편집과 프리셋 변경이 같은 줄에 겹치면 프리셋이 이기고 교체된 줄을 보고; 안전하게 병합할 수 없는 사본 — 직접 다시 쓴 것, 병합하면 실행되지 않는 것 — 은 그대로 두고 프리셋 변경을 출력). as-built sync 스크립트는 프리셋의 엔진이라 항상 교체; 설정은 `scripts/sync-docs-maps.config.mjs` 에 있고 업데이트가 건드리지 않음 (고친 옛 스크립트는 엔진이 같은 노트를 만들 때만 전환; `--adopt` 로 강제). --dry-run, --json, --adopt

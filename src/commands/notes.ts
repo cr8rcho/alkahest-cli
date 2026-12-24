@@ -1,4 +1,5 @@
 import { importNotes } from "../core/notesImport.js";
+import { readSourcesFile, type Leftover, type SourcesFile } from "../core/notesLeftovers.js";
 import { presetNudge } from "./presetNudge.js";
 
 /**
@@ -29,13 +30,56 @@ const failMessage = (code: string | undefined, message: string | undefined, acti
 export interface NotesImportOptions {
   api?: string; slug?: string; path?: string; map?: string;
   exclude?: string[]; dryRun?: boolean;
+  sources?: string; prune?: boolean;
+}
+
+/** Longest list printed per kind; a map that mixes in many hand-written notes shouldn't flood the output. */
+const LIST_CAP = 10;
+
+const printList = (items: string[]): void => {
+  for (const line of items.slice(0, LIST_CAP)) console.log(`    ${line}`);
+  if (items.length > LIST_CAP) console.log(`    … and ${items.length - LIST_CAP} more`);
+};
+
+/** Notes the import left on the map without a document behind them (cloud ADR-149). */
+function printLeftovers(leftovers: Leftover[], options: NotesImportOptions, importFailed: boolean): void {
+  const name = (l: Leftover) => `${l.title} (${l.slug})`;
+  const trashed = leftovers.filter((l) => l.trashed);
+  const deleted = leftovers.filter((l) => l.kind === "deleted" && !l.trashed);
+  const check = leftovers.filter((l) => l.kind !== "deleted");
+  if (trashed.length) {
+    console.log(`[alkahest] sent ${trashed.length} note(s) to the Trash — their document was deleted (restorable for 30 days):`);
+    printList(trashed.map((l) => `${name(l)} — ${l.source}`));
+  }
+  if (deleted.length) {
+    console.log(`[alkahest] ${deleted.length} note(s) whose document was deleted${options.prune ? (options.dryRun ? " — would go to the Trash" : " — still on the map") : ""}:`);
+    printList(deleted.map((l) => `${name(l)} — ${l.source}`));
+    if (!options.prune) console.log("    → run again with --prune to send them to the Trash (restorable for 30 days)");
+    else if (importFailed) console.log("    → nothing is trashed while files fail to import; fix those and run again");
+  }
+  if (check.length) {
+    console.log(`[alkahest] ${check.length} note(s) to check by hand — --prune never touches these:`);
+    printList(check.map((l) =>
+      l.kind === "duplicate" ? `${name(l)} — mirrors ${l.source}, but '${l.keeps}' is the note kept current`
+        : l.kind === "unknown" ? `${name(l)} — ${l.source} is neither in this checkout nor on the main branch, and no deletion is on record`
+          : `${name(l)} — no source document (written by hand, or from an old import)`));
+  }
 }
 
 /** Import a folder of Obsidian-style .md files — one note per file; [[wikilinks]] stay in the text and render at read time. */
 export async function notesImport(dir: string, options: NotesImportOptions): Promise<void> {
+  if (options.prune && !options.sources) return die("--prune needs --sources <file>: without it there is no telling a deleted document from one on another branch.");
+  let sources: SourcesFile | undefined;
+  if (options.sources) {
+    try {
+      sources = readSourcesFile(options.sources);
+    } catch (err) {
+      return die(`Could not read --sources ${options.sources}: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
   const res = await importNotes(options.path || ".", {
     api: options.api, slug: options.slug, mapSlug: options.map,
-    dir, exclude: options.exclude, dryRun: options.dryRun,
+    dir, exclude: options.exclude, dryRun: options.dryRun, sources, prune: options.prune,
   });
   if (!res.ok) {
     if (res.code === "ambiguous_map" && res.maps?.length) {
@@ -56,6 +100,10 @@ export async function notesImport(dir: string, options: NotesImportOptions): Pro
     console.log(`[alkahest] unresolved [[targets]] (no matching file or note): ${res.unresolved.join(", ")}`);
   }
   for (const f of res.failures ?? []) console.error(`[alkahest] ✗ ${f.file}: ${f.message}`);
+  if (res.leftovers?.length) printLeftovers(res.leftovers, options, !!res.failures?.length);
+  for (const f of res.pruneFailures ?? []) console.error(`[alkahest] ✗ could not trash ${f.slug}: ${f.message}`);
+  // 3 = everything imported, only the Trash step fell short: re-importing the files won't help.
+  if (res.pruneFailures?.length) process.exitCode = 3;
   if (res.failures?.length) process.exitCode = 1;
   // A repo's docs sync runs this with --path <repo>: the moment to say its preset files are old.
   await presetNudge(options.path || ".", { throttle: true });

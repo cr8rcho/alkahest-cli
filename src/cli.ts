@@ -111,6 +111,8 @@ notes
   .option("--map <slug>", "which note map the notes land on (omit when the project has just one)")
   .option("--exclude <name...>", "basenames to skip, e.g. --exclude index log")
   .option("--dry-run", "plan only: show what would be created/updated/linked", false)
+  .option("--sources <file>", 'JSON { "present": [paths], "deleted": [paths] } from your version control: also list the map\'s notes that have no document any more')
+  .option("--prune", "with --sources: send the notes of deleted documents to the Trash (restorable for 30 days)", false)
   .option("--path <dir>", "project path", ".")
   .option("--slug <slug>", "project slug (defaults to the saved slug for this path)")
   .option("--api <url>", "API base URL (or env ALKAHEST_API_URL)")
