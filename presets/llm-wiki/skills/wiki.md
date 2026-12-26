@@ -11,6 +11,28 @@ The pattern is Andrej Karpathy's *LLM Wiki* idea file
 pattern instantiated on alkahest: the three layers and three loops are his; the note pool,
 the graph and the tools below are where they land.
 
+## Where the wiki lives — the brain
+
+The wiki lives in a **brain**: an alkahest project that holds notes only, about a person or a
+team rather than about one product. `list_projects` marks it with `kind: "knowledge"`, so find
+it there instead of asking for a slug:
+
+- **One brain** — that is the wiki. Pass its slug as `project` to every tool below.
+- **Several** — they differ by whose knowledge they hold, and the names and workspaces say
+  which: what the user learned and how they work goes to their own brain, a team's decisions
+  and rules go to the team's. When it is not clear which one a piece belongs in, ask once and
+  write the answer in that brain's `wiki/overviews/Conventions`.
+- **None** — the wiki is in an ordinary project (`kind: "product"`), or there is none yet. Use
+  the project the user names; when they name none, ask. Do not pick a product project by guess.
+
+A brain is not only for wiki sessions. It applies whichever product is being worked on: before
+a task, `search` it for how the user or the team does that kind of thing; afterwards, what was
+learned and will be useful again goes back in (`alkahest/wiki-capture`).
+
+A brain holds notes only — an issue or a code map is refused there (`notes_only`) and belongs
+in a product project. A decision only a person can make is asked on a note: `comment_note` with
+`question: true`.
+
 ## The three layers, on alkahest
 
 | Layer | Karpathy | Here |
@@ -90,5 +112,8 @@ a source) is `alkahest/wiki-capture`. Drafting replies to questions that arrive 
 
 Hosted skills are read when something asks for them. Tell your agent once, in whatever
 rules file it reads (`CLAUDE.md`, `AGENTS.md`, a user-level rules file):
-*"My knowledge wiki is the alkahest project `<slug>` — read the `alkahest/wiki` skill over MCP
-before touching it."* Or just say "read the alkahest/wiki skill" when you start a session.
+*"Before a task, read the `alkahest/wiki` skill over MCP and check my brain."* The skill finds
+the brain itself (see "Where the wiki lives"). A wiki kept in an ordinary project needs its
+slug in that sentence: *"My knowledge wiki is the alkahest project `<slug>` — read the
+`alkahest/wiki` skill over MCP before touching it."* Or just say "read the alkahest/wiki skill"
+when you start a session.

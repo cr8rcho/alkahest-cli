@@ -38,7 +38,8 @@ anything derivable from code or git history, secrets.
    pattern), `wiki/entities` (a company / tool / person), `wiki/topics` (an ongoing
    subject), `wiki/syntheses` (something distilled from several pages), `outputs/…` for a
    deliverable. Company-internal knowledge and general knowledge may live on different
-   note maps — check `maps` and the existing pages, and pass `map` accordingly.
+   note maps — check `maps` and the existing pages, and pass `map` accordingly. With more
+   than one brain, pick the brain first (`alkahest/wiki` → "Where the wiki lives").
 3. **Write** — one topic per note; a small markdown document with `##` sections
    (Definition / Why it matters / How to apply, or Summary / Key points / Relevance —
    whatever fits) and code where it carries the knowledge. Meaning-first title.

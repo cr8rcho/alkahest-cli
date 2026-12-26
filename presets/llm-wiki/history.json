@@ -8,12 +8,20 @@
       {
         "sha": "6f4ca8a4a9c68524",
         "since": "0.1.118"
+      },
+      {
+        "sha": "5826f3a4e7d30c3d",
+        "since": "0.1.126"
       }
     ],
     "skills/wiki-capture.md": [
       {
         "sha": "44e1874c74476cd7",
         "since": "0.1.88"
+      },
+      {
+        "sha": "5dd5ce76b23b3f89",
+        "since": "0.1.126"
       }
     ],
     "skills/wiki-lint.md": [

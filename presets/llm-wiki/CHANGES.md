@@ -4,6 +4,16 @@ Why each shipped file changed, newest first. `alkahest preset update` prints the
 than the version an installed copy came from. One `## <version>` per release that touched the
 preset; each bullet names its file.
 
+## 0.1.126
+- `skills/wiki.md` finds the wiki's project itself. A project now has a kind, and a **brain**
+  (`kind: "knowledge"` in `list_projects`) is the one that holds notes about a person or a team
+  rather than a product. The new "Where the wiki lives" section says how to pick it (one brain,
+  several, none), that a brain is read and written whichever product is being worked on, and
+  that it holds notes only — a decision for a person is a question on a note. "Getting this
+  read" no longer needs a slug when there is a brain. An account without a brain works as
+  before: name the project.
+- `skills/wiki-capture.md` picks the brain before the note map when there is more than one brain.
+
 ## 0.1.125
 - `skills/wiki-lint.md` asks the user what only a person can decide, as question threads on
   the pages, instead of only listing it under "Proposed" in the report — where a decision

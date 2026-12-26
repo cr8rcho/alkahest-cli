@@ -11,5 +11,5 @@
   "maps": [
     { "slug": "wiki", "name": "wiki" }
   ],
-  "handoff": "Read the alkahest/wiki skill and set up my knowledge wiki in this project — write the Conventions page, then ingest the first source I give you."
+  "handoff": "Read the alkahest/wiki skill and set up my knowledge wiki in my brain (or the project I name) — write the Conventions page, then ingest the first source I give you."
 }
