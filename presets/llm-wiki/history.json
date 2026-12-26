@@ -24,6 +24,10 @@
       {
         "sha": "72852b11eee7eacc",
         "since": "0.1.123"
+      },
+      {
+        "sha": "79d87e3d8fe4c0fb",
+        "since": "0.1.125"
       }
     ],
     "skills/wiki-answer.md": [

@@ -4,6 +4,19 @@ Why each shipped file changed, newest first. `alkahest preset update` prints the
 than the version an installed copy came from. One `## <version>` per release that touched the
 preset; each bullet names its file.
 
+## 0.1.125
+- `skills/wiki-lint.md` asks the user what only a person can decide, as question threads on
+  the pages, instead of only listing it under "Proposed" in the report — where a decision
+  waited until someone opened the report, and a scheduled lint had nobody to ask. It now has a
+  test for fix-or-ask (fix when the pages on the map decide the outcome; ask when it would be
+  guessing, or deleting on a guess), asks with `comment_note` `question: true` on the page
+  (quoting the passage, one decision per question, lettered options), reads the answers at the
+  start of the next run and closes each thread once it has acted, and keeps at most five of its
+  questions open so a large wiki does not flood "Needs you". "Leave it" answers are written
+  under `## Lint decisions` in `wiki/overviews/Conventions` so the same finding is not asked
+  again. The report gains "Questions asked" and "Still open"; the delete policy and the
+  `raw/` rule are unchanged.
+
 ## 0.1.123
 - `skills/wiki-lint.md` reads the map once with `notes edges: true` and finds orphans from that
   listing, calling `get_note` only for the candidates (to count backlinks from other maps). It
