@@ -94,9 +94,10 @@ program
   .argument("[path]", "project path", ".")
   .option("--api <url>", "API base URL (or env ALKAHEST_API_URL)")
   .option("--name <name>", "project name (first publish only)")
+  .option("--workspace <slug>", "workspace the new project goes in (first publish only; needed when you can create in several)")
   .option("--slug <slug>", "update an existing project by slug (else resolved from the checkout)")
   .option("--map <slug>", "which code map to publish to (a project can hold several)")
-  .action(async (path: string, opts: { api?: string; name?: string; slug?: string; map?: string }) => {
+  .action(async (path: string, opts: { api?: string; name?: string; workspace?: string; slug?: string; map?: string }) => {
     await publish(path, opts);
     await maybeNotifyUpdate();
   });

@@ -41,6 +41,17 @@ export interface PublishParams {
    * with the candidates so the caller can re-publish with an explicit slug.
    */
   confirm?: (candidates: PublishCandidate[]) => Promise<{ slug: string; mapSlug?: string } | null>;
+  /** Workspace slug a NEW project goes in (first publish only). Needed when the account can create
+   *  projects in several workspaces — the server answers `ambiguous_workspace` without it. */
+  workspace?: string;
+  /** Asked when the server answers `ambiguous_workspace`: returns the chosen workspace's slug, or
+   *  null to stop. When omitted (non-interactive), publishMap returns the answer with the list. */
+  pickWorkspace?: (workspaces: WorkspaceChoice[]) => Promise<string | null>;
+}
+
+export interface WorkspaceChoice {
+  slug: string;
+  name: string | null;
 }
 
 export interface PublishResult {
@@ -64,10 +75,12 @@ export interface PublishResult {
    *  ADR-032): unresolved decision questions + non-terminal issues assigned to them. Absent
    *  when the server predates ADR-032 or its count failed (best-effort). */
   needs?: { decisions: number; assigned: number; url: string | null } | null;
-  /** Machine-readable failure code: no_map | no_api | no_token | ambiguous_map | network | <server error>. */
+  /** Machine-readable failure code: no_map | no_api | no_token | ambiguous_map | ambiguous_workspace | network | <server error>. */
   code?: string;
   /** Human-readable failure message. */
   message?: string;
+  /** Present on ambiguous_workspace / workspace_not_found: where a new project can go. */
+  workspaces?: WorkspaceChoice[];
   /** Present on ambiguous_map: the project's code maps (slug + name). */
   maps?: { slug: string; name: string | null }[];
   /** Present on ambiguous_project (slug-less publish, no confirm): owned projects that look like
@@ -163,9 +176,14 @@ export async function publishMap(path: string, params: PublishParams = {}): Prom
     candidates,
   });
 
+  let workspace = params.workspace;
   const buildBody = (slug?: string, codeMap?: string): Record<string, unknown> => {
     const b: Record<string, unknown> = { map, client: { source: params.source ?? "cli", version: pkg.version } };
-    if (slug) b.slug = slug; else b.name = localName;
+    if (slug) b.slug = slug;
+    else {
+      b.name = localName;
+      if (workspace) b.workspace = workspace;
+    }
     if (codeMap) b.mapSlug = codeMap;
     return b;
   };
@@ -194,6 +212,16 @@ export async function publishMap(path: string, params: PublishParams = {}): Prom
     pub = await postJson(`${apiUrl}/publish`, buildBody(targetSlug, targetMap), token);
   }
 
+  // A new project, and several workspaces it could go in: ask which, then publish again. Without a
+  // way to ask, the answer goes back with the list — the project is never put somewhere unasked.
+  if (!pub.ok && pub.body?.error === "ambiguous_workspace" && !targetSlug && params.pickWorkspace && Array.isArray(pub.body.workspaces)) {
+    const chosen = await params.pickWorkspace(pub.body.workspaces as WorkspaceChoice[]);
+    if (chosen) {
+      workspace = chosen;
+      pub = await postJson(`${apiUrl}/publish`, buildBody(undefined, targetMap), token);
+    }
+  }
+
   if (!pub.ok) {
     return {
       ok: false,
@@ -201,6 +229,7 @@ export async function publishMap(path: string, params: PublishParams = {}): Prom
       message: pub.body?.message ?? pub.body?.error ?? `publish failed (${pub.status})`,
       // `ambiguous_map` carries the project's code maps so callers can guide the choice.
       ...(Array.isArray(pub.body?.maps) ? { maps: pub.body.maps as { slug: string; name: string | null }[] } : {}),
+      ...(Array.isArray(pub.body?.workspaces) ? { workspaces: pub.body.workspaces as WorkspaceChoice[] } : {}),
     };
   }
 

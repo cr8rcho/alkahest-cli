@@ -104,7 +104,7 @@ alkahest status        # are you signed in, and where does this checkout publish
 alkahest setup [proj]  # make this folder agent-ready: check sign-in (browser sign-in if needed), link it to a project, register the hosted MCP server with Claude Code once (idempotent; --yes, --no-mcp)
 alkahest link [proj]   # link this folder to a project (.alkahest/project.json + the project block in CLAUDE.md) without publishing — slug or name; no arg = picker
 alkahest logout        # forget the saved token (a browser sign-in token is revoked on the server; a pasted one stays live — revoke it on the web)
-alkahest publish       # upload the map to the hosted viewer → shareable link
+alkahest publish       # upload the map to the hosted viewer → shareable link (a first publish creates the project; --workspace <slug> says where)
 alkahest notes import <dir>     # import an Obsidian-style folder of .md files: one note per file (--map, --exclude, --dry-run; re-run to refresh — idempotent by source_path prop, then title, so retitled docs update in place; files already current make no write call; `--sources` lists notes whose document is gone and `--prune` sends the deleted ones to the Trash — the as-built sync script passes both)
 alkahest preset list            # list the installable presets — packaged conventions your agent follows (as-built docs, llm-wiki)
 alkahest preset install <id>    # install one: account skills + note maps, plus the repo half when the preset has one (docs/ scaffold, reference sync script, CLAUDE.md snippet; --force, --claude-md, --slug) — everything rides public primitives, so your own setup loses nothing by skipping it. `alkahest presets` / `alkahest docs init` are aliases
@@ -129,6 +129,9 @@ Everything else — issues, notes, comments, tasks, skills, maps, search, publis
 > or its remembered project **was deleted on the web** (the old slug 404s) — it finds the project that
 > matches this one and asks before overwriting. CI / non-interactive runs stop with the candidates and
 > point you at `--slug` rather than guessing.
+>
+> **Several workspaces?** A first publish creates the project, and when you can create projects in more than
+> one workspace it asks which one. `--workspace <slug>` answers up front; without a terminal it stops with the list.
 
 ### Map interactions (hosted viewer)
 

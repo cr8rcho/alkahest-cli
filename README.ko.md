@@ -104,7 +104,7 @@ alkahest status        # 로그인 상태 + 이 체크아웃이 어느 프로젝
 alkahest setup [proj]  # 이 폴더를 에이전트용으로 준비: 로그인 확인(필요하면 브라우저 로그인) → 프로젝트 연결 → 호스팅 MCP 서버를 Claude Code에 1회 등록 (멱등; --yes, --no-mcp)
 alkahest link [proj]   # publish 없이 이 폴더를 프로젝트에 연결 (.alkahest/project.json + CLAUDE.md 의 프로젝트 블록) — slug 또는 이름, 인자 없으면 선택
 alkahest logout        # 저장된 토큰 삭제 (브라우저 로그인 토큰은 서버에서도 revoke; 붙여넣은 토큰은 살아 있음 — 웹에서 revoke)
-alkahest publish       # 지도를 hosted 뷰어에 업로드 → 공유 링크
+alkahest publish       # 지도를 hosted 뷰어에 업로드 → 공유 링크 (첫 publish 는 프로젝트를 새로 만듦; 어디에 만들지는 --workspace <slug>)
 alkahest notes import <dir>     # Obsidian식 .md 폴더 가져오기: 파일 하나당 노트 하나 (--map, --exclude, --dry-run; 다시 실행하면 갱신 — source_path 속성, 다음은 제목으로 멱등이라 제목을 바꾼 문서도 제자리 갱신; 이미 최신인 파일은 쓰기 호출 없음; `--sources` 는 문서가 사라진 노트를 알려주고 `--prune` 은 그중 삭제된 문서의 노트를 휴지통으로 보냄 — as-built sync 스크립트가 둘 다 넘겨줌)
 alkahest preset list            # 설치 가능한 프리셋 목록 — 에이전트가 따르는 묶음 규약 (as-built 문서, llm-wiki)
 alkahest preset install <id>    # 프리셋 설치: 계정 스킬 + 노트 맵, 프리셋에 리포 쪽이 있으면 그것까지 (docs/ 스캐폴드, 참조 sync 스크립트, CLAUDE.md 스니펫; --force, --claude-md, --slug) — 전부 공개 기본 기능 위에서 돌아가므로 건너뛰어도 내 설정이 잃는 것은 없음. `alkahest presets` / `alkahest docs init` 은 별칭
@@ -127,6 +127,9 @@ alkahest update        # npm 의 최신 릴리스로 업데이트 (--check: 확�
 > (`--slug <slug>` 로 다시 publish 해도 같음). 그리고 `publish` 는 무턱대고 중복을 만들지 않습니다: 체크아웃에
 > **연결이 없거나** — 기억한 프로젝트가 **웹에서 삭제됐으면**(옛 slug가 404) — 이 체크아웃과 맞는 프로젝트를 찾아
 > 덮어쓰기 전에 묻습니다. CI / 비대화형 실행은 짐작하지 않고 후보를 보여준 뒤 `--slug` 를 쓰라며 멈춥니다.
+>
+> **워크스페이스가 여럿이라면?** 첫 publish 는 프로젝트를 새로 만드는데, 만들 수 있는 워크스페이스가 둘 이상이면 어디에
+> 만들지 묻습니다. `--workspace <slug>` 로 미리 정할 수 있고, 터미널이 아니면 목록을 보여주고 멈춥니다.
 
 ### 지도 조작 (호스팅 뷰어)
 
