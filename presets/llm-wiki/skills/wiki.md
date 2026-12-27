@@ -22,8 +22,9 @@ it there instead of asking for a slug:
   which: what the user learned and how they work goes to their own brain, a team's decisions
   and rules go to the team's. When it is not clear which one a piece belongs in, ask once and
   write the answer in that brain's `wiki/overviews/Conventions`.
-- **None** — the wiki is in an ordinary project (`kind: "product"`), or there is none yet. Use
-  the project the user names; when they name none, ask. Do not pick a product project by guess.
+- **None** — either the user keeps the wiki in an ordinary project (`kind: "product"`): use the
+  project they name, and do not pick a product project by guess. Or there is no wiki yet: make
+  the brain with them, as "Starting a new wiki" below says.
 
 A brain is not only for wiki sessions. It applies whichever product is being worked on: before
 a task, `search` it for how the user or the team does that kind of thing; afterwards, what was
@@ -32,6 +33,33 @@ learned and will be useful again goes back in (`alkahest/wiki-capture`).
 A brain holds notes only — an issue or a code map is refused there (`notes_only`) and belongs
 in a product project. A decision only a person can make is asked on a note: `comment_note` with
 `question: true`.
+
+## Starting a new wiki
+
+When the user asks for a wiki and there is none yet — a first run, or right after this preset is
+installed — set it up in the conversation. The user should not have to open the web to make
+anything first. Ask only what is theirs to decide: which brain, and the names.
+
+1. **Which brain.** Look at `list_projects`.
+   - One brain: say its name and ask whether the wiki goes there.
+   - Several: ask which one, or whether they want a new one.
+   - None: say that the wiki lives in a brain, offer to create one, and ask what to call it.
+2. **Create the brain** once they have said so: `create_brain` with the name they gave. Its
+   answer tells you what is still missing:
+   - `no_workspace` — the account has no workspace to create in yet (a new account has none).
+     A workspace is where their brains and projects live; ask what to call theirs, then call
+     `create_brain` again with `new_workspace` set to that name.
+   - `ambiguous_workspace` — it lists the workspaces they can create in; ask which, then pass
+     `workspace`.
+   - `brain_exists` — a brain of that name is already there; use it instead of making another.
+3. **The note map.** `maps` on the brain. With no note map, `create_map` with `type: "note"`
+   and slug `wiki`. With one already there, use it — a second map splits the notes.
+4. **Conventions.** Ask what the wiki is for and which language its pages are in, and write that
+   in `wiki/overviews/Conventions`.
+5. **First source.** Ask for the first thing to put in, and run Loop 1 on it. End with the
+   link to the map.
+
+Do not create a brain or a workspace the user has not agreed to, and do not invent their names.
 
 ## The three layers, on alkahest
 

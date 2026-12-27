@@ -4,6 +4,16 @@ Why each shipped file changed, newest first. `alkahest preset update` prints the
 than the version an installed copy came from. One `## <version>` per release that touched the
 preset; each bullet names its file.
 
+## 0.1.127
+- `skills/wiki.md` starts a wiki inside the conversation. The MCP server can now create a brain
+  (`create_brain`), and a workspace with it for an account that has none (`new_workspace`), so
+  the new "Starting a new wiki" section says what to ask and in which order: which brain (one,
+  several, none), the brain's name, the workspace's name when `create_brain` answers
+  `no_workspace`, then the note map, the Conventions page and the first source. Nothing is
+  created that the user has not agreed to, and the names are theirs. "Where the wiki lives"
+  points there when there is no brain; a wiki kept in an ordinary project works as before.
+- The hand-off sentence (`preset.json`) asks for the same: which brain, or create one together.
+
 ## 0.1.126
 - `skills/wiki.md` finds the wiki's project itself. A project now has a kind, and a **brain**
   (`kind: "knowledge"` in `list_projects`) is the one that holds notes about a person or a team

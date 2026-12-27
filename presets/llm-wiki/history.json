@@ -12,6 +12,10 @@
       {
         "sha": "5826f3a4e7d30c3d",
         "since": "0.1.126"
+      },
+      {
+        "sha": "b387b97229af256a",
+        "since": "0.1.127"
       }
     ],
     "skills/wiki-capture.md": [
