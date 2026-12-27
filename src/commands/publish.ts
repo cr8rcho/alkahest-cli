@@ -1,5 +1,5 @@
 import { createInterface } from "node:readline/promises";
-import { publishMap } from "../core/publish.js";
+import { publishMap, type WorkspaceChoice } from "../core/publish.js";
 import type { PublishCandidate } from "../core/listProjects.js";
 
 /**
@@ -11,7 +11,8 @@ import type { PublishCandidate } from "../core/listProjects.js";
  *
  * Auth is a personal token from `alkahest login` (or the ALKAHEST_TOKEN env).
  * First publish of a project auto-creates it under your account; the returned slug
- * is remembered per project path so later publishes update the same link.
+ * is remembered per project path so later publishes update the same link. When you can create
+ * projects in several workspaces, it asks which one (or takes `--workspace <slug>`).
  *
  * The actual work lives in core/publish.ts (shared with the MCP `publish` tool); this
  * command only maps the result to console output and an exit code. When the slug is lost
@@ -28,6 +29,25 @@ export interface PublishOptions {
   slug?: string;
   /** Which code map to publish to (a project can hold several). Default: the remembered one. */
   map?: string;
+  /** Workspace slug the new project goes in (first publish only). */
+  workspace?: string;
+}
+
+const workspaceLabel = (w: WorkspaceChoice) => `${w.slug}${w.name && w.name !== w.slug ? ` — ${w.name}` : ""}`;
+
+/** Prompt (on stderr) for the workspace a new project goes in; null when the answer isn't a choice. */
+async function askWorkspace(workspaces: WorkspaceChoice[]): Promise<string | null> {
+  console.error("[alkahest] This creates a new project. Which workspace should it go in?");
+  workspaces.forEach((w, i) => console.error(`    ${String(i + 1).padStart(2)}. ${workspaceLabel(w)}`));
+  const rl = createInterface({ input: process.stdin, output: process.stderr });
+  try {
+    const a = (await rl.question("  Number or slug: ")).trim();
+    const n = Number(a);
+    if (Number.isInteger(n) && n >= 1 && n <= workspaces.length) return workspaces[n - 1].slug;
+    return workspaces.find((w) => w.slug === a)?.slug ?? null;
+  } finally {
+    rl.close();
+  }
 }
 
 /** Prompt (on stderr, keeping stdout clean) to overwrite a matched project instead of duplicating. */
@@ -59,7 +79,7 @@ export async function publish(path: string, options: PublishOptions): Promise<vo
     source: "cli",
     // Only offer the interactive overwrite prompt on a TTY. In CI (no TTY) we never auto-overwrite —
     // publishMap returns `ambiguous_project` and we print guidance, so a lost slug can't duplicate.
-    ...(interactive ? { confirm: confirmOverwrite } : {}),
+    ...(interactive ? { confirm: confirmOverwrite, pickWorkspace: askWorkspace } : {}),
   });
   if (!res.ok) {
     if (res.code === "no_map") {
@@ -75,6 +95,12 @@ export async function publish(path: string, options: PublishOptions): Promise<vo
       // A brand-new account: signing up no longer creates a workspace, and the first publish
       // needs one to put the new project in. The server's message names the page to go to.
       console.error(`[alkahest] ✗ ${res.message}`);
+    } else if (res.code === "ambiguous_workspace" || res.code === "workspace_not_found") {
+      console.error(res.code === "ambiguous_workspace"
+        ? "[alkahest] ✗ This creates a new project, and you can create one in several workspaces. Pass one:"
+        : `[alkahest] ✗ ${res.message}`);
+      for (const w of res.workspaces ?? []) console.error(`    ${workspaceLabel(w)}`);
+      if (res.workspaces?.length) console.error("  e.g. 'alkahest publish --workspace <slug>', or '--slug <slug>' to update a project you already have.");
     } else if (res.code === "ambiguous_map") {
       console.error(`[alkahest] ✗ ${res.message}`);
       console.error("  See them on the project's Maps page at alkahest.app, or publish to a new one with 'alkahest publish --map <slug>'.");
