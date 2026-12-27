@@ -106,7 +106,10 @@ function printNextStep(res: InstallPresetResult): void {
   const maps = (res.maps ?? []).map((m) => m.slug).join(" / ");
 
   console.log("\n[alkahest] Next — hand it to your agent:\n");
-  console.log(`  "${res.handoff}"`);
+  // With the project known (the maps landed, or already existed), the sentence names it instead
+  // of asking where.
+  const placed = (res.maps ?? []).length > 0 && (res.maps ?? []).every((m) => m.action === "created" || m.action === "exists");
+  console.log(`  "${placed && res.handoffIn ? res.handoffIn : res.handoff}"`);
   if (maps) console.log(`\n  It works against the ${maps} note map${res.maps!.length > 1 ? "s" : ""} and hands you the map link.`);
   if ((res.maps ?? []).some((m) => m.action === "no_project")) {
     console.log("\n  This folder isn't linked to a project yet — run `alkahest setup <project>` (or pass --slug <project>),");

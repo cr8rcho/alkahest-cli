@@ -4,6 +4,12 @@ Why each shipped file changed, newest first. `alkahest preset update` prints the
 than the version an installed copy came from. One `## <version>` per release that touched the
 preset; each bullet names its file.
 
+## 0.1.128
+- `preset.json` has a second hand-off sentence, `handoffIn`, for when the project is already
+  known: it names the project instead of asking which brain. `alkahest preset install --slug`
+  prints it once the note map is in place, and the web's preset dialog uses it when a brain is
+  chosen there. No skill file changed.
+
 ## 0.1.127
 - `skills/wiki.md` starts a wiki inside the conversation. The MCP server can now create a brain
   (`create_brain`), and a workspace with it for an account that has none (`new_workspace`), so

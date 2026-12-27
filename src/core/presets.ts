@@ -70,6 +70,11 @@ export interface PresetManifest {
   maps?: { slug: string; name?: string }[];
   /** The sentence to hand the agent after an install — the preset's first pass, in its own words. */
   handoff?: string;
+  /**
+   * The same hand-off for when the project is already known (`{project}` = its slug): the web's
+   * preset dialog with a brain chosen, or an install that placed its maps. It must not ask where.
+   */
+  handoffIn?: string;
 }
 
 /** Load one bundle's manifest, or an unknown_preset error naming what IS available. */
@@ -105,6 +110,8 @@ export interface PresetBundle {
   snippet?: string;
   /** What to ask the agent once everything is in place. */
   handoff?: string;
+  /** The hand-off when the project is known — `{project}` stands for its slug. */
+  handoffIn?: string;
 }
 
 export interface PresetBundleResult {
@@ -173,6 +180,8 @@ export interface InstallPresetResult {
   snippetInstalled?: boolean;
   /** The preset's hand-off sentence, for the command layer's "Next" block. */
   handoff?: string;
+  /** The hand-off with the project filled in — set when the install resolved a project. */
+  handoffIn?: string;
   code?: string;
   message?: string;
 }
@@ -263,6 +272,7 @@ export async function installPreset(path: string, params: InstallPresetParams = 
   //    not an error: the maps can be created at publish/first-sync time instead.
   if (manifest.maps?.length) {
     const { slug } = resolveProject(path, params.slug);
+    if (slug && manifest.handoffIn) result.handoffIn = manifest.handoffIn.split("{project}").join(slug);
     if (!slug) {
       for (const m of manifest.maps) result.maps!.push({ slug: m.slug, action: "no_project" });
     } else {
