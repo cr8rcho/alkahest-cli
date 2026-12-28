@@ -1,6 +1,6 @@
 {
   "name": "@cr8rcho/alkahest",
-  "version": "0.1.129",
+  "version": "0.1.130",
   "publishConfig": {
     "access": "public"
   },

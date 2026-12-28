@@ -4,6 +4,12 @@ Why each shipped file changed, newest first. `alkahest preset update` prints the
 than the version an installed copy came from. One `## <version>` per release that touched the
 preset; each bullet names its file.
 
+## 0.1.130
+- `skills/wiki-lint.md` marks the option it would pick in a question, with the reason
+  (`(recommended: two other pages also say 30)`), so the user can judge without reopening the
+  pages. One option at most, and none when nothing on the map favours one. An unanswered
+  question still waits; the recommendation is never acted on by itself.
+
 ## 0.1.128
 - `preset.json` has a second hand-off sentence, `handoffIn`, for when the project is already
   known: it names the project instead of asking which brain. `alkahest preset install --slug`

@@ -104,9 +104,14 @@ look: "Needs you" on the home page, the bell, a push notification. Ask with `com
   Wiki lint 2026-12-26 — this page says the trial lasts 14 days; "Pricing" says 30. Neither
   is dated. Which is current?
   A. 14 days — I mark the 30 in "Pricing" as superseded
-  B. 30 days — I mark the 14 here as superseded
+  B. 30 days (recommended: two other pages also say 30) — I mark the 14 here as superseded
   C. Both, for different plans — tell me which and I write that in
   ```
+
+  **Mark the option you would pick** with `(recommended: <why>)`, in the language of the
+  question. Mark one at most, with a reason taken from the pages. When nothing on the map
+  favours one, mark none and say so in the question. A recommendation is not an answer: with
+  no reply, nothing happens.
 - **`mention`** — leave it out: the question then goes to the page's author and to the
   person whose agent is asking. Name someone only when the decision is theirs (the
   Conventions page says so, or the user did).
